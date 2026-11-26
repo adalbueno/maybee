@@ -186,7 +186,9 @@ function workspaceList() {
   let entries = []
   try { entries = fs.readdirSync(path.join(BASE_ROOT, 'workspaces'), { withFileTypes: true }) } catch {}
   for (const e of entries) {
-    if (!e.isDirectory() || !workspaceName(e.name)) continue
+    // a symbolic link to a folder counts too (a workspace kept elsewhere, linked in for development)
+    const isDir = e.isDirectory() || (e.isSymbolicLink() && (() => { try { return fs.statSync(workspaceRoot(e.name)).isDirectory() } catch { return false } })())
+    if (!isDir || !workspaceName(e.name)) continue
     if (out.some(w => w.name === e.name)) continue
     out.push({ name: e.name, label: e.name.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), root: workspaceRoot(e.name), active: activeWorkspace === e.name })
   }
