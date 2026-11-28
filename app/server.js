@@ -12,6 +12,7 @@ import { buildIndex, feed, numbers, library, search, readNote, resolveName, stat
 import { board, backlog, setStage, deleteCard, logChange, createCard, placeCard, topOfColumn, restoreRanks, ranksOf, ORDER_NAMES } from './lib/board.js'
 import { desktop, setFields, dayKey, nowCards, withFiles, routinesOn, overviewState, resolveWaiting } from './lib/desktop.js'
 import { initInbox, readInbox, addRequest, listening, lastHeard, promptFor } from './lib/inbox.js'
+import { migrateInbox } from './lib/requests.js'
 import { readBridge } from './lib/bridge.js'
 import { ready } from './lib/ready.js'
 import { movePath, renamePath, trashPath, restorePath, saveAttachment } from './lib/files.js'
@@ -204,6 +205,7 @@ async function switchWorkspace(name) {
   ROOT = target
   activeWorkspace = valid
   SEEN_FILE = path.join(ROOT, '.maybee', 'seen.json')
+  initInbox(ROOT)
   await buildIndex(ROOT)
   loadSeen()
   await initSnapshots(ROOT, APP_DIR, allPaths('.md'))
@@ -691,7 +693,12 @@ async function main() {
   await migrateWorkspaces()
   await buildIndex(ROOT)
   loadSeen()
-  initInbox(APP_DIR)
+  // requests moved from one inbox.json beside the app into each workspace's .maybee/ (lib/requests.js)
+  try {
+    const moved = migrateInbox(dataPath('inbox.json'), name => { const r = name ? workspaceRoot(name) : ROOT; return fs.existsSync(r) ? r : ROOT })
+    if (moved) console.log(`Moved ${moved} request(s) from inbox.json into the workspaces`)
+  } catch (error) { console.error(`Could not move the old requests: ${error.message}`) }
+  initInbox(ROOT)
   await initSnapshots(ROOT, APP_DIR, allPaths('.md'))
   const server = http.createServer()
   let vite = null

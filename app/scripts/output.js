@@ -8,8 +8,10 @@
 // Paths are inside the active workspace. Running it twice for the same file changes nothing.
 import fs from 'node:fs'
 import path from 'node:path'
-import { activeRoot } from '../lib/active-root.js'
-import { dataPath } from '../lib/paths.js'
+import { activeRoot, takeWorkspaceFlag } from '../lib/active-root.js'
+import { getRequest, updateRequest } from '../lib/requests.js'
+
+takeWorkspaceFlag()
 
 const args = process.argv.slice(2)
 const ri = args.indexOf('--request')
@@ -65,15 +67,8 @@ if (!already) {
 
 // 3. The request's reply in the chat lists the file
 if (requestId) {
-  const inbox = dataPath('inbox.json')
-  try {
-    const list = JSON.parse(fs.readFileSync(inbox, 'utf8'))
-    const r = list.find(x => x.id === requestId)
-    if (!r) console.error('no request ' + requestId)
-    else {
-      r.outputs = (r.outputs || []).filter(o => o.path !== fileRel).concat({ path: fileRel, card: cardRel, title: what })
-      fs.writeFileSync(inbox, JSON.stringify(list, null, 1))
-    }
-  } catch (e) { console.error('could not update the request: ' + e.message) }
+  const r = getRequest(root, requestId)
+  if (!r) console.error('no request ' + requestId)
+  else updateRequest(root, requestId, { outputs: (r.outputs || []).filter(o => o.path !== fileRel).concat({ path: fileRel, card: cardRel, title: what }) })
 }
 console.log(already ? `already on ${cardRel}` : `ok: ${fileRel} on ${cardRel}`)

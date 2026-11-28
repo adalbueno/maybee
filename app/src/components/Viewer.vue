@@ -1,5 +1,5 @@
 <script setup>
-import { revealLabel, revealInFolder } from '../reveal.js'
+import { canReveal, revealLabel, revealInFolder } from '../reveal.js'
 import NoteChat from './NoteChat.vue'
 import NoteProps from './NoteProps.vue'
 import LiveEditor from './LiveEditor.vue'
@@ -390,7 +390,7 @@ const updated = computed(() => note.value && note.value.mtime
       <div id="vh-actions" class="vh-actions"></div>
       <a v-if="liveLink" class="v-link" :href="liveLink" target="_blank" rel="noopener">Open live ↗</a>
       <button v-if="note && note.ext === '.md' && !editing" class="v-link quiet edit-btn" @click="startEdit">Edit</button>
-      <button v-if="note" class="icon" :title="revealLabel" :aria-label="revealLabel" @click="revealInFolder(target.path)">
+      <button v-if="note && canReveal" class="icon" :title="revealLabel" :aria-label="revealLabel" @click="revealInFolder(target.path)">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h3l1.5 1.75h5c.83 0 1.5.67 1.5 1.5v6.25c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5z" /></svg>
       </button>
       <button class="icon max-btn" :title="maxed ? 'Back beside the page' : 'Use the whole window'" :aria-label="maxed ? 'Restore' : 'Maximize'" @click="emit('maximize')">

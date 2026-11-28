@@ -1,7 +1,7 @@
 <script setup>
 // Brain: every file of the project, folder by folder as cards, with search at the bottom.
 // Title, path and description filter in the browser; "inside the files" asks the server.
-import { revealLabel, revealInFolder } from '../reveal.js'
+import { canReveal, revealLabel, revealInFolder } from '../reveal.js'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import logo from '../assets/logo.png'
 import NoteChat from './NoteChat.vue'
@@ -305,9 +305,9 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
             :draggable="renaming !== d.path" @dragstart="onDragStart($event, d.path, true)" @dragend="onDragEnd" @dragover="onDragOver($event, d.path)" @dragleave="onDragLeave(d.path)" @drop="onDrop($event, d.path)"
             @click="renaming !== d.path && (q ? openFound(d) : openDir(d.path))" @keydown.enter.self="q ? openFound(d) : openDir(d.path)">
             <span class="vtabmark"></span>
-            <span class="vmore" role="button" title="More" @click.stop="menuFor = menuFor === d.path ? null : d.path">⋯</span>
+            <span v-if="canReveal || !locked(d.path, true)" class="vmore" role="button" title="More" @click.stop="menuFor = menuFor === d.path ? null : d.path">⋯</span>
             <span v-if="menuFor === d.path" class="vmenu" @click.stop>
-              <span role="button" @click.stop="showInFolder(d.path)">{{ revealLabel }}</span>
+              <span v-if="canReveal" role="button" @click.stop="showInFolder(d.path)">{{ revealLabel }}</span>
               <template v-if="!locked(d.path, true)">
                 <span role="button" @click.stop="startRename(d.path, true, baseOf(d.path))">Rename</span>
                 <span role="button" class="danger" @click.stop="remove(d.path, true)">Delete</span>
@@ -322,9 +322,9 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
           <div v-for="f in gridFiles" :key="f.path" class="vcard vfile" role="button" tabindex="0" :class="{ sel: activePath === f.path, vmed: f.media, dragging: drag && drag.path === f.path, 'menu-open': menuFor === f.path }" :title="f.path"
             :draggable="renaming !== f.path" @dragstart="onDragStart($event, f.path, false)" @dragend="onDragEnd"
             @click="renaming !== f.path && emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
-            <span class="vmore" role="button" title="More" @click.stop="menuFor = menuFor === f.path ? null : f.path">⋯</span>
+            <span v-if="canReveal || !locked(f.path, false)" class="vmore" role="button" title="More" @click.stop="menuFor = menuFor === f.path ? null : f.path">⋯</span>
             <span v-if="menuFor === f.path" class="vmenu" @click.stop>
-              <span role="button" @click.stop="showInFolder(f.path)">{{ revealLabel }}</span>
+              <span v-if="canReveal" role="button" @click.stop="showInFolder(f.path)">{{ revealLabel }}</span>
               <template v-if="!locked(f.path, false)">
                 <span role="button" @click.stop="startRename(f.path, false, nameOf(f))">Rename</span>
                 <span role="button" class="danger" @click.stop="remove(f.path, false)">Delete</span>

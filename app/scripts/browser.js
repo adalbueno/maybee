@@ -33,7 +33,11 @@ async function instanceUrl() {
 
 async function browserEndpoint() {
   const url = await instanceUrl()
-  if (!url) fail('Maybee is not running. Start it first.')
+  // No local app (the hosted Maybee): this script starts the browser itself, with the same profile and rules (lib/browser.js).
+  if (!url) {
+    const { ensureBrowser, holdBrowser } = await import('../lib/browser.js')
+    try { const c = await ensureBrowser(); holdBrowser(); return `http://127.0.0.1:${c.port}` } catch (e) { fail(`Could not start a browser: ${e.message}`) }
+  }
   const res = await fetch(url + '/api/browser', { signal: AbortSignal.timeout(60000) }).catch(() => null)
   if (!res) fail('Maybee did not answer.')
   if (res.status === 403) fail('Maybee is locked: the How I membership check has not passed yet, so its browser is not available.')

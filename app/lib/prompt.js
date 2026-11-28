@@ -15,9 +15,12 @@ export const INBOX_SCOPE = '@inbox'
 export const INBOX_RULES = 'This comes from the Inbox chat, where the owner answers what needs them (the lines under "## Waiting on the owner" in STATE.md) and acts on what Maybee made for them (the outputs on the cards, listed in logs/CHANGELOG.md as "Ready on the card"). Read STATE.md first. If the request names an open card or file ("open beside the Inbox"), the message is most likely about it. An answer to something that needs the owner: write it into that item\'s card (or note), do what it unblocks when it is inside the project, and remove the line from "## Waiting on the owner" once it is settled; if more is needed, change the line to say what is still missing. A request about something that arrived (approve, change, schedule, sum up): do it on the card it came from, the way that card\'s own chat would. A question: answer it from the files. If it is not clear which item the owner means, ask in the reply instead of guessing. Never move a card to next or now on your own. Anything that goes outside the project (publishing, messages) waits for the owner\'s explicit OK. Add a line to logs/CHANGELOG.md for each change, in the form - YYYY-MM-DD HH:MM: what changed (path). Answer short and plain, in the language of the owner, naming each file you used or changed in backticks with its path inside the workspace, and end the reply.js call with --changed followed by every file you changed.'
 
 const scriptsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts')
-const status = dir => 'node "' + path.join(dir, 'status.js') + '"'
-const reply = dir => 'node "' + path.join(dir, 'reply.js') + '"'
-const output = dir => 'node "' + path.join(dir, 'output.js') + '"'
+// When the listener was told the workspace (--workspace), every command it prints carries it too.
+let wsFlag = ''
+export function setWorkspaceFlag(dir) { wsFlag = dir ? ' --workspace "' + dir + '"' : '' }
+const status = dir => 'node "' + path.join(dir, 'status.js') + '"' + wsFlag
+const reply = dir => 'node "' + path.join(dir, 'reply.js') + '"' + wsFlag
+const output = dir => 'node "' + path.join(dir, 'output.js') + '"' + wsFlag
 
 // Everything the agent makes lives on a card, so the owner finds it where they look and is told it is ready.
 export function showWork(dir = scriptsDir) {

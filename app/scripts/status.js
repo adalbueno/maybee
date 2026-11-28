@@ -3,26 +3,23 @@
 //   node system/app/scripts/status.js start <id>                    a request from the app: Claude starts it now
 //   node system/app/scripts/status.js start --path "<note>" [title] Claude starts a routine on its own (from the chat): prints the new id
 // When it's done: node system/app/scripts/reply.js <id> "short reply" (and set last_done in the note).
-import fs from 'node:fs'
+// The request lives in the active workspace (lib/requests.js); --workspace <folder> names it directly.
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { dataPath } from '../lib/paths.js'
-const inbox = dataPath('inbox.json')
+import { activeRoot, takeWorkspaceFlag } from '../lib/active-root.js'
+import { addRequest, getRequest, updateRequest } from '../lib/requests.js'
+takeWorkspaceFlag()
+const root = activeRoot()
 const [cmd, ...args] = process.argv.slice(2)
-let list = []
-try { list = JSON.parse(fs.readFileSync(inbox, 'utf8')) } catch {}
 if (cmd !== 'start') { console.error('usage: status.js start <id> | start --path "<note>" [title]'); process.exit(1) }
+const startedAt = new Date().toISOString()
 let r
 if (args[0] === '--path') {
   const p = args[1]
   if (!p) { console.error('missing note path'); process.exit(1) }
-  r = { id: Date.now().toString(36), at: new Date().toISOString(), action: 'Run routine', text: 'started by Claude from the chat', path: p, title: args[2] || path.basename(p, '.md'), status: 'working', reply: null }
-  list.push(r)
+  r = addRequest(root, { action: 'Run routine', text: 'started by Claude from the chat', path: p, title: args[2] || path.basename(p, '.md'), status: 'working' })
+  updateRequest(root, r.id, { status: 'working', startedAt })
 } else {
-  r = list.find(x => x.id === args[0])
-  if (!r) { console.error('no request ' + args[0]); process.exit(1) }
-  r.status = 'working'
+  if (!getRequest(root, args[0])) { console.error('no request ' + args[0] + ' in ' + root); process.exit(1) }
+  r = updateRequest(root, args[0], { status: 'working', startedAt })
 }
-r.startedAt = new Date().toISOString()
-fs.writeFileSync(inbox, JSON.stringify(list.slice(-200), null, 1))
 console.log(r.id)

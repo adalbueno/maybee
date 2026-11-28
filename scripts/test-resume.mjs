@@ -10,8 +10,11 @@ const data = path.join(temp, 'data'); fs.mkdirSync(data)
 process.env.MAYBEE_DATA_DIR = data
 const root = new URL('..', import.meta.url).pathname
 const scripts = path.join(root, 'app/scripts')
+// the requests live in the workspace (lib/requests.js); MAYBEE_WORKSPACE points the scripts the fake agent runs at it
+const ws = path.join(temp, 'ws'); fs.mkdirSync(ws)
+process.env.MAYBEE_WORKSPACE = ws
 const { commandFor, runPending, preflight } = await import('../app/lib/resume.js')
-const inbox = path.join(data, 'inbox.json')
+const { addRequest, getRequest } = await import('../app/lib/requests.js')
 
 // the fake agent: reads the request id from the prompt (its last argument, or the one after -p) and does what MODE says
 const fake = path.join(temp, 'fake-agent.mjs')
@@ -36,8 +39,8 @@ fs.chmodSync(fake, 0o755)
 process.env.MAYBEE_AGENT_BIN = fake
 const shebang = fs.readFileSync(fake, 'utf8'); fs.writeFileSync(fake, '#!/usr/bin/env node\n' + shebang)
 
-const put = (...ids) => fs.writeFileSync(inbox, JSON.stringify(ids.map(id => ({ id, at: new Date().toISOString(), action: 'Request', text: 'hi', path: 'ideas/x.md', title: 'X', status: 'pending', reply: null }))))
-const get = id => JSON.parse(fs.readFileSync(inbox, 'utf8')).find(r => r.id === id)
+const put = (...ids) => { for (const id of ids) addRequest(ws, { id, action: 'Request', text: 'hi', path: 'ideas/x.md', title: 'X' }) }
+const get = id => getRequest(ws, id)
 const bridge = agent => ({ agent, sessionId: 's-42', cwd: temp })
 
 // the commands: the exact session id, never --last, never a bypass of approvals
@@ -55,7 +58,7 @@ if (process.getuid && process.getuid() !== 0) assert.match(preflight(bridge('cod
 assert.equal(preflight(bridge('codex'), { CODEX_HOME: temp }), null)
 assert.equal(preflight(bridge('claude'), { CODEX_HOME: ro }), null, 'only Codex needs its folder')
 
-const run = (extra = {}) => runPending({ inbox, bridge: bridge('codex'), dataDir: data, scriptsDir: scripts, timeoutMs: 5000, ...extra })
+const run = (extra = {}) => runPending({ root: ws, bridge: bridge('codex'), dataDir: data, scriptsDir: scripts, timeoutMs: 5000, ...extra })
 
 process.env.FAKE_MODE = 'reply'; put('r1', 'r2')
 assert.equal(await run(), 2)

@@ -11,13 +11,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DATA_DIR } from '../lib/paths.js'
-import { requestLine, batchInstructions } from '../lib/prompt.js'
+import { requestLine, batchInstructions, setWorkspaceFlag } from '../lib/prompt.js'
+import { activeRoot, takeWorkspaceFlag, takeProjectFlag } from '../lib/active-root.js'
+import { listRequests, updateRequest, touchHeartbeat } from '../lib/requests.js'
 import { registerBridge } from '../lib/bridge.js'
 import { runPending, preflight } from '../lib/resume.js'
 import { detachSelf } from '../lib/detach.js'
 const data = DATA_DIR
 const here = path.dirname(fileURLToPath(import.meta.url))
-const inbox = path.join(data, 'inbox.json'), beat = path.join(data, 'listening')
+// The requests live in the workspace (lib/requests.js). --workspace <folder> names it (a hosted page's folder); without it,
+// the active workspace, read again on every tick so a switch in the app is followed.
+takeWorkspaceFlag()
+takeProjectFlag()
+const rootNow = () => activeRoot()
+const beat = path.join(data, 'listening')
 const args = process.argv.slice(2)
 // --agent claude|codex says which agent started this listener (see lib/bridge.js); it is not the minutes
 const at = args.indexOf('--agent')
@@ -41,6 +48,8 @@ const alive = pid => { try { process.kill(pid, 0); return true } catch { return 
 // A PID alone can lie: on Windows a dead listener's PID is soon given to another program, so "alive" says yes for a stranger.
 // A running listener writes the heartbeat every 2 seconds, so a heartbeat older than 10 seconds means the old one is gone.
 const beating = () => { try { return Date.now() - Number(fs.readFileSync(beat, 'utf8')) < 10000 } catch { return false } }
+// The app reads the heartbeat in the workspace; the copy in the data folder is for maybee.sh status and stop.
+const heartbeat = () => { fs.writeFileSync(beat, String(Date.now())); try { touchHeartbeat(rootNow()) } catch {} }
 if (resume) {
   try {
     const old = JSON.parse(fs.readFileSync(pidFile, 'utf8'))
@@ -54,20 +63,19 @@ function writePid() { fs.writeFileSync(pidFile, JSON.stringify({ pid: process.pi
 process.on('exit', () => { try { if (JSON.parse(fs.readFileSync(pidFile, 'utf8')).pid === process.pid) fs.unlinkSync(pidFile) } catch {} })
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0))
 function tick() {
-  fs.writeFileSync(beat, String(Date.now()))
-  let list = []
-  try { list = JSON.parse(fs.readFileSync(inbox, 'utf8')) } catch {}
-  const pending = list.filter(r => r.status === 'pending')
+  heartbeat()
+  const root = rootNow()
+  const pending = listRequests(root).filter(r => r.status === 'pending')
+  // the commands printed for these requests name their workspace, so they still find them after a switch
+  setWorkspaceFlag(root)
   if (pending.length && watch) {
-    for (const r of pending) r.status = 'queued'
-    fs.writeFileSync(inbox, JSON.stringify(list, null, 1))
+    for (const r of pending) { updateRequest(root, r.id, { status: 'queued' }); r.status = 'queued' }
     for (const r of pending) {
       // One line per request: each line is a wake-up. Everything needed to handle it is on that line.
       console.log(requestLine(r, here))
     }
   } else if (pending.length) {
-    for (const r of pending) r.status = 'queued' // with Claude, in line; status.js start <id> marks the one running now
-    fs.writeFileSync(inbox, JSON.stringify(list, null, 1))
+    for (const r of pending) { updateRequest(root, r.id, { status: 'queued' }); r.status = 'queued' } // with Claude, in line; status.js start <id> marks the one running now
     console.log('MAYBEE REQUESTS (from the owner, via the app):')
     for (const r of pending) console.log(JSON.stringify(r))
     for (const line of batchInstructions(here)) console.log(line)
@@ -81,7 +89,7 @@ writePid()
 async function resumeTick() {
   if (!busy) {
     busy = true
-    try { await runPending({ inbox, bridge, dataDir: data, scriptsDir: here, timeoutMs: Number(process.env.MAYBEE_RUN_TIMEOUT_MIN || 15) * 60000, log: m => console.log(m) }) }
+    try { await runPending({ root: rootNow(), bridge, dataDir: data, scriptsDir: here, timeoutMs: Number(process.env.MAYBEE_RUN_TIMEOUT_MIN || 15) * 60000, log: m => console.log(m) }) }
     catch (e) { console.error(e.message) }
     busy = false
   }
@@ -91,8 +99,8 @@ async function resumeTick() {
 if (resume) {
   const bad = preflight(bridge)
   if (bad) { console.error(bad); process.exit(1) }
-  setInterval(() => fs.writeFileSync(beat, String(Date.now())), 2000) // the heartbeat goes on while a long run is waited for
-  fs.writeFileSync(beat, String(Date.now()))
+  setInterval(heartbeat, 2000) // the heartbeat goes on while a long run is waited for
+  heartbeat()
   console.log(`MAYBEE LISTENER STARTED (resume mode: ${bridge.agent}, session ${bridge.sessionId})`); resumeTick() } else {
 if (watch) console.log('MAYBEE LISTENER STARTED (watching for requests until the time limit)')
 tick()

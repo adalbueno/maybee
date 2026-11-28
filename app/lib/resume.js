@@ -4,8 +4,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { requestLine } from './prompt.js'
+import { requestLine, setWorkspaceFlag } from './prompt.js'
 import { updateBridge } from './bridge.js'
+import { listRequests, updateRequest } from './requests.js'
 
 // The command that resumes a session with a prompt. Always the exact session id, never "the latest one".
 // MAYBEE_AGENT_BIN replaces the program name (tests use a fake agent).
@@ -41,17 +42,10 @@ export function preflight(bridge, env = process.env) {
 }
 
 const STORE_HINT = 'Codex could not run any command: the Codex from the Microsoft Store only runs commands inside its own app. Install the standalone Codex (npm install -g @openai/codex) and start the listener again.'
-const isDone = (file, id) => { const r = read(file).find(x => x.id === id); return !!r && r.status === 'done' }
-const read = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return [] } }
-// Always read fresh and write at once: the agent's own scripts write the same file while it runs.
-function update(file, id, fields) {
-  const list = read(file)
-  const r = list.find(x => x.id === id)
-  if (!r) return null
-  Object.assign(r, fields)
-  fs.writeFileSync(file, JSON.stringify(list, null, 1))
-  return r
-}
+// The requests of a workspace (lib/requests.js). Always read fresh: the agent's own scripts write the replies while it runs.
+const read = root => listRequests(root)
+const isDone = (root, id) => { const r = read(root).find(x => x.id === id); return !!r && r.status === 'done' }
+const update = (root, id, fields) => updateRequest(root, id, fields)
 
 function runProcess({ bin, args, cwd, timeoutMs }) {
   return new Promise(resolve => {
@@ -68,10 +62,11 @@ function runProcess({ bin, args, cwd, timeoutMs }) {
 }
 
 // Runs every pending request, one at a time. Returns how many it ran.
-export async function runPending({ inbox, bridge, dataDir, scriptsDir, timeoutMs = 15 * 60000, log = () => {} }) {
-  const pending = read(inbox).filter(r => r.status === 'pending')
+export async function runPending({ root, bridge, dataDir, scriptsDir, timeoutMs = 15 * 60000, log = () => {} }) {
+  const pending = read(root).filter(r => r.status === 'pending')
+  setWorkspaceFlag(root) // the agent's commands name this workspace
   for (const r of pending) {
-    update(inbox, r.id, { status: 'working' })
+    update(root, r.id, { status: 'working' })
     log(`Request ${r.id} (${r.action}) goes to ${bridge.agent}, session ${bridge.sessionId}`)
     const { bin, args } = commandFor(bridge, requestLine(r, scriptsDir), { dataDir, plainExec: !!bridge.plainExec })
     const cwd = bridge.cwd || process.cwd()
@@ -87,16 +82,16 @@ export async function runPending({ inbox, bridge, dataDir, scriptsDir, timeoutMs
     // Store Codex on Windows: every command was rejected, so the run could not even answer. Try once more with plain exec,
     // in the session the app goes on in now (the fork when there is one), and remember it for the next requests.
     const STORE = /requires an installed app/i
-    if (bridge.agent === 'codex' && !bridge.plainExec && STORE.test(out.all) && !isDone(inbox, r.id)) {
+    if (bridge.agent === 'codex' && !bridge.plainExec && STORE.test(out.all) && !isDone(root, r.id)) {
       log('Codex could not run commands (Microsoft Store launcher), so this request runs again with unified exec turned off')
       bridge.plainExec = true; updateBridge({ plainExec: true })
       const p = commandFor(bridge, requestLine(r, scriptsDir), { dataDir, plainExec: true })
       out = await runProcess({ bin: p.bin, args: p.args, cwd, timeoutMs })
     }
-    const now = read(inbox).find(x => x.id === r.id)
+    const now = read(root).find(x => x.id === r.id)
     if (now && now.status !== 'done') {
       const why = out.error ? `Could not start ${bin}: ${out.error}` : out.timedOut ? `The ${bridge.agent} run took longer than ${Math.round(timeoutMs / 60000)} min and was stopped.` : `The ${bridge.agent} run ended without an answer (exit code ${out.code}).${out.stderr ? ' ' + out.stderr : ''}${/read-only file system/i.test(out.all) ? ' ' + SANDBOX_HINT : ''}${STORE.test(out.all) ? ' ' + STORE_HINT : ''}`
-      update(inbox, r.id, { status: 'done', reply: why, doneAt: new Date().toISOString() })
+      update(root, r.id, { status: 'done', reply: why, doneAt: new Date().toISOString() })
       log(why)
     }
   }

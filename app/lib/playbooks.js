@@ -57,12 +57,14 @@ export async function applyPlaybook(root, playbook, { title = '' } = {}) {
 
 // A playbook sent as a zip: playbook.json and the content folder, at the top of the zip or inside one folder.
 // The files are unpacked to a temporary folder, applied, and the temporary folder is removed.
-export async function importZip(root, buffer, { title = '' } = {}) {
-  const entries = readZip(buffer).filter(e => !e.name.startsWith('__MACOSX/') && !e.name.split('/').pop().startsWith('.'))
+// `tmpRoot`: where to unpack before applying (the hosted app unpacks in memory under .maybee/data/tmp); the system's temp folder by default.
+export async function importZip(root, buffer, { title = '', tmpRoot = null } = {}) {
+  const entries = (await readZip(buffer)).filter(e => !e.name.startsWith('__MACOSX/') && !e.name.split('/').pop().startsWith('.'))
   const manifest = entries.map(e => e.name).filter(n => /(^|\/)playbook\.json$/.test(n)).sort((a, b) => a.length - b.length)[0]
   if (!manifest) throw new Error('This zip has no playbook.json.')
   const prefix = manifest.slice(0, manifest.length - 'playbook.json'.length)
-  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'maybee-playbook-'))
+  const tmp = tmpRoot ? path.join(tmpRoot, 'playbook-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)) : await fsp.mkdtemp(path.join(os.tmpdir(), 'maybee-playbook-'))
+  if (tmpRoot) await fsp.mkdir(tmp, { recursive: true })
   try {
     for (const e of entries) {
       if (!e.name.startsWith(prefix)) continue

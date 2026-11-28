@@ -49,13 +49,26 @@ function openGroup(g) {
 const statusText = r => r.status === 'done' ? 'Done' : r.status === 'working' ? 'Running now' : r.status === 'queued' ? 'In line' : 'Waiting'
 // what was asked, without the word Request: the text when there is one, otherwise the button that was pressed
 const what = r => r.action === 'Request' ? r.text : r.action === 'Run routine' && /started by/i.test(r.text || '') ? 'Run routine' : r.action + (r.text ? ': ' + r.text : '')
+// "Connect your agent": what to do when nobody listens. The agent runs on the owner's computer (the Claude app, Codex in the
+// ChatGPT app, or either in a terminal), opened in the Maybee folder; the message below tells it to start listening.
+const hosted = import.meta.env.MODE === 'remote'
+const folder = hosted && window.__maybeeHosted ? window.__maybeeHosted.name : null
+const agentTab = ref('claude')
+// hosted: the folder's AGENTS.md says how (remote/install.js); local: the maybee skill does it (/maybee listen)
+const CONNECT_MESSAGE = hosted
+  ? 'This folder is a Maybee project. Read AGENTS.md and start the Maybee listener now, then keep it running.'
+  : 'Start the Maybee listener now (/maybee listen) and keep it running.'
+const copied = ref(false)
+async function copyMessage() {
+  try { await navigator.clipboard.writeText(CONNECT_MESSAGE); copied.value = true; setTimeout(() => { copied.value = false }, 2000) } catch {}
+}
 const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.round(m / 60) + ' h' }
 </script>
 
 <template>
   <div class="tray" @click.stop>
     <button class="tray-btn" :class="state" @click="open = !open" :title="title" aria-label="Assistant status">
-      <Bee :state="state" :height="12" :party="party" /><small v-if="active">{{ active }}</small>
+      <Bee :state="state" :height="12" :party="party" /><span v-if="state === 'idle'" class="tray-connect">Connect your agent</span><small v-if="active">{{ active }}</small>
     </button>
     <div v-if="open" class="tray-pop">
       <!-- one line when all is well; the long explanation only when something needs doing -->
@@ -64,7 +77,32 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
         <span v-if="state !== 'off' && agentLabel(claude.bridge)" class="who">{{ claude.listening ? '' : 'last: ' }}{{ agentLabel(claude.bridge) }}</span>
       </p>
       <p v-if="state === 'off'" class="tray-help">Maybee lost the connection to the app, so nothing updates by itself. Reload the page, and if it stays offline, start Maybee again.</p>
-      <p v-else-if="!claude.listening" class="tray-help">{{ heard }} Listening lasts about 30 minutes, then the assistant has to start it again. Open your assistant in this folder and write "listen to Maybee". Until then, requests are saved and wait.</p>
+      <div v-else-if="!claude.listening" class="connect">
+        <h4>Connect your agent</h4>
+        <p class="tray-help">Maybee's work is done by your agent, on your computer, in {{ folder ? 'the folder ' : 'this Maybee folder' }}<b v-if="folder">{{ folder }}</b>. Your requests are saved and wait until it connects. {{ heard }}</p>
+        <div class="connect-tabs" role="tablist">
+          <button :class="{ on: agentTab === 'claude' }" @click="agentTab = 'claude'">Claude</button>
+          <button :class="{ on: agentTab === 'codex' }" @click="agentTab = 'codex'">Codex</button>
+          <button :class="{ on: agentTab === 'terminal' }" @click="agentTab = 'terminal'">Terminal</button>
+        </div>
+        <ol v-if="agentTab === 'claude'" class="connect-steps">
+          <li>Open the <b>Claude</b> desktop app and go to <b>Code</b>.</li>
+          <li>Start a session in {{ folder ? 'the folder' : 'your Maybee folder' }} <b v-if="folder">{{ folder }}</b>.</li>
+          <li>Paste this message and send it:</li>
+        </ol>
+        <ol v-else-if="agentTab === 'codex'" class="connect-steps">
+          <li>Open <b>Codex</b> in the ChatGPT desktop app.</li>
+          <li>Choose {{ folder ? 'the folder' : 'your Maybee folder' }} <b v-if="folder">{{ folder }}</b> as the project.</li>
+          <li>Paste this message and send it. Codex asks to run the listener outside its sandbox: allow it.</li>
+        </ol>
+        <ol v-else class="connect-steps">
+          <li>Open a terminal in {{ folder ? 'the folder' : 'your Maybee folder' }} <b v-if="folder">{{ folder }}</b> (right-click it → Open in Terminal).</li>
+          <li>Run <code>claude</code> or <code>codex</code>, then paste this message:</li>
+        </ol>
+        <div class="connect-msg"><span>{{ CONNECT_MESSAGE }}</span><button @click="copyMessage">{{ copied ? 'Copied' : 'Copy' }}</button></div>
+        <p class="connect-wait"><i></i>Waiting for your agent… this turns green by itself when it connects.</p>
+        <p class="tray-help">The connection lasts about 30 minutes at a time; the agent starts it again by itself while its session stays open.</p>
+      </div>
       <div v-if="!claude.items.length" class="tray-empty">No requests yet.</div>
       <!-- one row per card: the requests about the same card sit together. The row is a link: it opens the card with its chat showing,
            where the answers are. The list itself never shows the conversation. -->

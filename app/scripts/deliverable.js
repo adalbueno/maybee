@@ -2,7 +2,8 @@
 // Sets today's deliverable on a routine note, so the card on Now links to it.
 import { setFields, dayKey } from '../lib/desktop.js'
 import path from 'node:path'
-import { activeRoot } from '../lib/active-root.js'
+import { activeRoot, takeWorkspaceFlag } from '../lib/active-root.js'
+takeWorkspaceFlag()
 // The active workspace (workspaces/<name>), not the project folder: the cards live there.
 const root = activeRoot()
 const [note, file] = process.argv.slice(2)
