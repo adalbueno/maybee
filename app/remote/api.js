@@ -89,7 +89,12 @@ function settleVerification() {
   const v = verifying
   const r = getRequest(v.root, v.id)
   const late = !r || (r.status !== 'done' && Date.now() - Date.parse(r.at) > VERIFY_TIMEOUT_MS)
-  if (r && r.status !== 'done' && !late) return null
+  if (r && r.status !== 'done' && !late) {
+    // the listener opened a window for the owner to log in to Skool: the waiting chats say so
+    const want = r.progress === 'login' ? 'login' : 'membership'
+    for (const h of readInbox()) if (h.hold && h.status === 'pending' && h.hold !== want) rewriteRequest(ROOT, h.id, { hold: want })
+    return null
+  }
   const res = (r && r.status === 'done' && r.membership) || { result: 'unreadable', details: late ? 'the agent did not answer in time' : 'the agent gave no result' }
   if (late && r) updateRequest(v.root, v.id, { status: 'done', membership: res, reply: res.details, doneAt: new Date().toISOString() })
   writeMembership(BASE, { result: res.result, tier: res.tier || null, role: res.role || null, details: res.details || '', session: v.session, agent: v.agent, checkedAt: new Date().toISOString() })

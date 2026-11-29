@@ -18,6 +18,8 @@ import { registerBridge } from '../lib/bridge.js'
 import { runPending, preflight } from '../lib/resume.js'
 import { detachSelf } from '../lib/detach.js'
 import { revealInFolder } from '../lib/reveal-folder.js'
+import { checkMembership, chromeFor } from '../lib/skool-check.js'
+import { MEMBERSHIP_ACTION } from '../lib/membership.js'
 const data = DATA_DIR
 const here = path.dirname(fileURLToPath(import.meta.url))
 // The requests live in the workspace (lib/requests.js). --workspace <folder> names it (a hosted page's folder); without it,
@@ -67,8 +69,21 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0))
 // the file manager itself and answers at once, with no agent turn.
 export const REVEAL_ACTION = 'Show in folder'
 const revealing = new Set()
+// "Verify membership" from the hosted app: the listener checks it itself with the owner's Chrome, hidden (lib/skool-check.js).
+// Without a Chromium browser on this machine it is left to the agent, which uses its browser tool.
+const chrome = process.env.MAYBEE_SKOOL_CHECK === 'agent' ? null : chromeFor() // MAYBEE_SKOOL_CHECK=agent leaves it to the agent
+const checking = new Set()
+function verifyOwn(root, r) {
+  checking.add(r.id)
+  const startedAt = new Date().toISOString()
+  updateRequest(root, r.id, { status: 'working', startedAt })
+  checkMembership({ exe: chrome, onLogin: () => { try { updateRequest(root, r.id, { progress: 'login' }) } catch {} } })
+    .catch(e => ({ result: 'unreadable', details: String(e && e.message || e) }))
+    .then(res => { try { updateRequest(root, r.id, { status: 'done', progress: null, membership: res, reply: res.details, doneAt: new Date().toISOString() }) } catch {} })
+}
 function handleOwn(root) {
   for (const r of listRequests(root)) {
+    if (chrome && r.action === MEMBERSHIP_ACTION && r.status === 'pending' && !checking.has(r.id)) { verifyOwn(root, r); continue }
     if (r.action !== REVEAL_ACTION || r.status !== 'pending' || revealing.has(r.id)) continue
     revealing.add(r.id)
     const abs = path.resolve(root, String(r.text || '.'))

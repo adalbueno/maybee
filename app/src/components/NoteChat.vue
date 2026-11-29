@@ -153,7 +153,7 @@ let wordTimer = null
 onMounted(() => { wordTimer = setInterval(() => tick.value++, 2800) })
 onBeforeUnmount(() => clearInterval(wordTimer))
 const word = i => WORDS[(Math.abs([...String(i.id)].reduce((a, c) => a + c.charCodeAt(0), 0)) + tick.value) % WORDS.length] + '…'
-const state = i => i.status === 'done' ? '' : i.status === 'working' ? word(i) : i.status === 'queued' ? 'In line…' : !claude.listening ? 'Saved. It waits until a session listens again.' : i.hold ? 'Checking your How I membership…' : 'Sent…'
+const state = i => i.status === 'done' ? '' : i.status === 'working' ? word(i) : i.status === 'queued' ? 'In line…' : !claude.listening ? 'Saved. It waits until a session listens again.' : i.hold === 'login' ? 'Log in to Skool in the window that opened. Maybee checks your How I membership once, then goes on.' : i.hold ? 'Checking your How I membership…' : 'Sent…'
 const clock = iso => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 function grow() {
