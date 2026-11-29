@@ -11,7 +11,7 @@ rank: 5
 
 # Define the transformation
 
-**Challenge index:** [Start here](7-day%20challenge%20%E2%80%94%20start%20here.md) · **Next:** [Decide who the challenge is for](Decide%20who%20the%20challenge%20is%20for.md)
+**Challenge index:** [Start here](7-day%20challenge%20%E2%80%94%20start%20here.md) · **Previous:** [Chapter 2](Chapter%202%20%E2%80%94%20how%20a%20challenge%20is%20built.md) · **Next:** [Decide who the challenge is for](Decide%20who%20the%20challenge%20is%20for.md)
 
 Before deciding the audience, rules or daily posts, write the transformation the challenge is designed to create.
 
