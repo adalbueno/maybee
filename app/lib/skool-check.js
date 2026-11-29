@@ -13,6 +13,9 @@ import { SKOOL_PAGE, SNIPPET, classify } from './membership.js'
 export const SKOOL_PROFILE = dataPath('skool-profile')
 const HIDDEN_TIMEOUT_MS = 45000
 const LOGIN_TIMEOUT_MS = 10 * 60000
+// The window opens on the How I page itself: logged in, the membership is read there at once; logged out, the page offers the
+// login, and Skool comes back to the community after it.
+const LOGIN_PAGE = SKOOL_PAGE
 
 export function chromeFor() {
   try { return defaultChromiumBrowser() || findBrowser() } catch { return null }
@@ -23,6 +26,8 @@ export function chromeFor() {
 function baseArgs(profile) {
   const args = [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--password-store=basic']
   if (process.platform === 'darwin') args.push('--use-mock-keychain')
+  // on a Wayland desktop, let Chromium pick Wayland itself (the owner's own flags, which usually say so, are kept out)
+  if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY) args.push('--ozone-platform-hint=auto')
   return args
 }
 
@@ -67,30 +72,73 @@ function readHidden(exe, profile) {
   })
 }
 
-// Visible: a window on Skool for the owner to log in. Watches the page through the DevTools port when this Node can
-// (WebSocket, Node 22+), and closes the window once the login shows; otherwise waits for the owner to close it.
-function loginVisible(exe, profile) {
+// A tiny DevTools client: one WebSocket to a target, and send(method, params) that resolves with the result.
+function devtools(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl)
+    const giveUp = setTimeout(() => { try { ws.close() } catch {}; reject(new Error('DevTools did not answer')) }, 5000)
+    let n = 0
+    const waiting = new Map()
+    ws.onmessage = ev => { try { const m = JSON.parse(ev.data); const w = waiting.get(m.id); if (w) { waiting.delete(m.id); m.error ? w.reject(new Error(m.error.message)) : w.resolve(m.result) } } catch {} }
+    ws.onerror = () => { clearTimeout(giveUp); reject(new Error('DevTools connection failed')) }
+    ws.onopen = () => clearTimeout(giveUp) || resolve({
+      send: (method, params = {}) => new Promise((res, rej) => { const id = ++n; waiting.set(id, { resolve: res, reject: rej }); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (waiting.delete(id)) rej(new Error('DevTools timeout')) }, 15000) }),
+      close: () => { try { ws.close() } catch {} },
+    })
+  })
+}
+async function pageState(client) {
+  const r = await client.send('Runtime.evaluate', { expression: SNIPPET, returnByValue: true })
+  try { return JSON.parse(r.result.value) } catch { return null }
+}
+
+// Visible: a window on Skool for the owner to log in, watched through the DevTools port (needs WebSocket, Node 22+).
+// Once the login shows, the window itself goes to the How I page and the membership is read there (Skool sends a fresh login
+// to whatever community it likes, and a Chrome that is stopped right after a login may not have saved its cookies yet), then
+// the window is closed the normal way, so the login is kept for the next, hidden, check.
+// `autoClose` false (switching accounts): the window stays open until it shows a How I membership, or the owner closes it.
+// Resolves { how: 'logged-in' | 'closed' | 'timeout' | 'error', state }.
+function loginVisible(exe, profile, { autoClose = true } = {}) {
   return new Promise(resolve => {
     try { fs.rmSync(path.join(profile, 'DevToolsActivePort'), { force: true }) } catch {}
-    const child = spawn(exe, [...baseArgs(profile), '--new-window', '--remote-debugging-port=0', SKOOL_PAGE], { stdio: 'ignore', windowsHide: false, env: childEnv(profile) })
-    let finished = false
-    const finish = v => { if (finished) return; finished = true; clearInterval(poll); clearTimeout(timer); resolve(v) }
+    const child = spawn(exe, [...baseArgs(profile), '--new-window', '--remote-debugging-port=0', LOGIN_PAGE], { stdio: 'ignore', windowsHide: false, env: childEnv(profile) })
+    let finished = false, port = 0
+    const finish = (how, state = null) => { if (finished) return; finished = true; clearInterval(poll); clearTimeout(timer); resolve({ how, state }) }
     const timer = setTimeout(() => { try { child.kill() } catch {}; finish('timeout') }, LOGIN_TIMEOUT_MS)
     child.once('error', () => finish('error'))
-    child.once('exit', () => finish('closed'))
+    child.once('exit', code => finish(code ? 'crashed' : 'closed'))
+    // closes the browser the way a person would, so it saves the login; stops it after 8 seconds if it does not go
+    const closeNicely = async () => {
+      try { const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); const b = await devtools(v.webSocketDebuggerUrl); b.send('Browser.close').catch(() => {}); setTimeout(() => b.close(), 1000) } catch {}
+      await new Promise(r => { const t = setTimeout(() => { try { child.kill() } catch {}; r() }, 8000); child.once('exit', () => { clearTimeout(t); r() }) })
+    }
     let busy = false
     const poll = setInterval(async () => {
-      if (busy || typeof WebSocket !== 'function') return
+      if (busy || finished || typeof WebSocket !== 'function') return
       busy = true
       try {
-        const port = Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0])
+        port = port || Number(fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0])
         const pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
         const page = pages.find(t => t.type === 'page' && /skool\.com/.test(t.url))
-        if (page && await loggedIn(page.webSocketDebuggerUrl)) {
-          // the owner logged in: close the window and read the membership hidden
-          await new Promise(r => setTimeout(r, 1500))
-          try { child.kill() } catch {}
-          finish('logged-in')
+        if (page) {
+          const client = await devtools(page.webSocketDebuggerUrl)
+          try {
+            let state = await pageState(client)
+            if (state && state.loggedIn) {
+              const onHowI = () => state && state.member && state.groupId && classify(state).result === 'member'
+              if (autoClose || onHowI()) {
+                // read the membership on the How I page itself
+                if (!/\/how-i-9301(\/|$)/.test(new URL(page.url).pathname)) {
+                  await client.send('Page.navigate', { url: SKOOL_PAGE })
+                  for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 750)); const s2 = await pageState(client).catch(() => null); if (s2 && s2.groupId && s2.loggedIn) { state = s2; break } }
+                }
+                client.close()
+                await new Promise(r => setTimeout(r, 1200)) // a moment for Chrome to keep the login
+                await closeNicely()
+                return finish('logged-in', state)
+              }
+            }
+          } finally { client.close() }
         }
       } catch {}
       busy = false
@@ -98,39 +146,36 @@ function loginVisible(exe, profile) {
   })
 }
 
-function loggedIn(wsUrl) {
-  return new Promise(resolve => {
-    let ws
-    const done = v => { try { ws.close() } catch {}; resolve(v) }
-    const t = setTimeout(() => done(false), 4000)
-    try { ws = new WebSocket(wsUrl) } catch { clearTimeout(t); return resolve(false) }
-    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: SNIPPET, returnByValue: true } }))
-    ws.onmessage = ev => {
-      try {
-        const msg = JSON.parse(ev.data)
-        if (msg.id !== 1) return
-        clearTimeout(t)
-        const state = JSON.parse(msg.result.result.value)
-        done(!!(state && state.loggedIn))
-      } catch { clearTimeout(t); done(false) }
-    }
-    ws.onerror = () => { clearTimeout(t); done(false) }
-  })
-}
-
 // The whole check. `onLogin` is called when the visible window opens, so the app can tell the owner to log in.
 // Resolves a classify() result, or null when no Chromium browser is installed (the agent does it then).
-export async function checkMembership({ exe = chromeFor(), profile = SKOOL_PROFILE, onLogin = () => {} } = {}) {
+// `waitForGo`: when a login is needed, the window opens only after the owner presses the button in the app's modal; it
+// resolves true then, or false when nobody did in time. `onWindow` is called when the window opens.
+// `switchAccount`: the owner asked to log in (from the app's members-only modal): the window opens first, stays until they
+// close it, then the membership is read.
+export async function checkMembership({ exe = chromeFor(), profile = SKOOL_PROFILE, onLogin = () => {}, waitForGo = null, onWindow = () => {}, switchAccount = false } = {}) {
   if (!exe) return null
   ensureProfile(profile)
+  if (switchAccount) {
+    onWindow()
+    const { how, state } = await loginVisible(exe, profile, { autoClose: false })
+    if (how === 'error') return { result: 'unreadable', details: 'the browser window did not open' }
+    if (state) return classify(state)
+    await new Promise(r => setTimeout(r, 1500))
+    const after = await readHidden(exe, profile)
+    return after.error ? { result: 'unreadable', details: after.error } : classify(after)
+  }
   let state = await readHidden(exe, profile)
   if (state.error) return { result: 'unreadable', details: state.error }
   if (!state.loggedIn) {
     onLogin()
-    const how = await loginVisible(exe, profile)
-    if (how === 'timeout') return { result: 'logged-out', details: 'The Skool login was not finished in 10 minutes.' }
-    if (how === 'error') return { result: 'unreadable', details: 'the browser window did not open' }
-    await new Promise(r => setTimeout(r, 1000)) // the window's profile lock is let go
+    if (waitForGo && !(await waitForGo())) return { result: 'logged-out', details: 'the Skool login was not started' }
+    onWindow()
+    const visible = await loginVisible(exe, profile)
+    if (visible.how === 'timeout') return { result: 'logged-out', details: 'The Skool login was not finished in 10 minutes.' }
+    if (visible.how === 'error') return { result: 'unreadable', details: 'the browser window did not open' }
+    if (visible.how === 'crashed') return { result: 'unreadable', details: 'the Skool window closed unexpectedly' }
+    if (visible.state && visible.state.groupId) return classify(visible.state)
+    await new Promise(r => setTimeout(r, 1500)) // the window's profile lock is let go
     state = await readHidden(exe, profile)
     if (state.error) return { result: 'unreadable', details: state.error }
     if (!state.loggedIn) return { result: 'logged-out', details: 'the Skool window was closed before the login' }

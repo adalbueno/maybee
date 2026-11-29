@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { claude, agentLabel, beeState } from '../ask.js'
+import { claude, agentLabel, agentName, beeState, refreshInbox } from '../ask.js'
 import Bee from './Bee.vue'
 import logo from '../assets/logo.png'
 const props = defineProps({ live: Boolean })
@@ -72,22 +72,55 @@ const copied = ref(false)
 async function copyMessage() {
   try { await navigator.clipboard.writeText(CONNECT_MESSAGE); copied.value = true; setTimeout(() => { copied.value = false }, 2000) } catch {}
 }
+// the label beside the bee: what to do, or what is going on
+const checkingMember = computed(() => claude.listening && ['checking', 'login', 'login-ready'].includes(claude.membership))
+const btnLabel = computed(() => state.value === 'off' ? '' : !claude.listening ? 'Connect your agent'
+  : checkingMember.value ? 'Checking membership…' : claude.membership === 'denied' ? 'Premium feature' : claude.membership === 'failed' ? 'Membership not checked'
+  : state.value === 'busy' ? 'Working…' : agentName(claude.bridge) === 'An assistant' ? 'Connected' : agentName(claude.bridge))
+const name = computed(() => agentName(claude.bridge) === 'An assistant' ? 'Your agent' : agentName(claude.bridge))
+const starting = ref(false)
+async function startLogin() {
+  starting.value = true
+  try { await fetch('/api/membership/login', { method: 'POST' }); await refreshInbox() } catch {}
+  starting.value = false
+}
 const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.round(m / 60) + ' h' }
 </script>
 
 <template>
   <div class="tray" @click.stop>
     <button class="tray-btn" :class="state" @click="open = !open" :title="title" aria-label="Assistant status">
-      <Bee :state="state" :height="12" :party="party" /><span v-if="state === 'idle'" class="tray-connect">Connect your agent</span><small v-if="active">{{ active }}</small>
+      <Bee :state="state" :height="12" :party="party" /><span v-if="btnLabel" class="tray-connect">{{ btnLabel }}</span><small v-if="active">{{ active }}</small>
     </button>
     <div v-if="open" class="tray-pop">
-      <!-- one line when all is well; the long explanation only when something needs doing -->
-      <p class="tray-state" :class="{ on: claude.listening && state !== 'off' }">
-        <i></i><b>{{ state === 'off' ? 'Offline' : claude.listening ? 'Listening' : 'Not listening' }}</b>
-        <span v-if="state !== 'off' && agentLabel(claude.bridge)" class="who">{{ claude.listening ? '' : 'last: ' }}{{ agentLabel(claude.bridge) }}</span>
-      </p>
+      <p v-if="state === 'off'" class="tray-state"><i></i><b>Offline</b></p>
       <p v-if="state === 'off'" class="tray-help">Maybee lost the connection to the app, so nothing updates by itself. Reload the page, and if it stays offline, start Maybee again.</p>
-      <div v-else-if="!claude.listening" class="connect">
+      <!-- connected, but its How I membership is not confirmed yet: nothing goes to it until it is -->
+      <div v-else-if="claude.listening && claude.membership !== 'member'" class="connected member">
+        <img :src="logo" alt="" :class="{ sway: checkingMember }" />
+        <div>
+          <b>{{ claude.membership === 'denied' ? 'A Premium feature' : claude.membership === 'failed' ? 'Membership not checked' : 'Checking your membership' }}</b>
+          <p v-if="claude.membership === 'denied'">Working with your agent in Maybee is a Premium feature, included with How I Premium and VIP. The board stays yours to use.</p>
+          <p v-else-if="claude.membership === 'failed'">I couldn’t check your Premium membership. Ask me anything on a card to try again.</p>
+          <p v-else-if="claude.membership === 'login-ready'">Log in to Skool once so I can see your Premium membership. Your requests wait until then.</p>
+          <p v-else-if="claude.membership === 'login'">Log in to Skool in the window that opened. It closes by itself.</p>
+          <p v-else>{{ name }} is here. I’m checking your Premium membership before it takes your requests.</p>
+          <button v-if="claude.membership === 'login-ready'" class="connected-btn" :disabled="starting" @click="startLogin">{{ starting ? 'Opening Skool…' : 'Check my membership' }}</button>
+          <a v-if="claude.membership === 'denied'" class="connected-btn" href="https://www.skool.com/how-i-9301/about" target="_blank" rel="noopener">Get Premium</a>
+        </div>
+      </div>
+      <!-- connected and ready -->
+      <div v-else-if="claude.listening" class="connected" :class="state">
+        <span class="connected-dot" aria-hidden="true"></span>
+        <img :src="logo" alt="" :class="{ sway: state === 'busy' }" />
+        <div>
+          <b>{{ state === 'busy' ? name + ' is working' : state === 'error' ? 'The last request didn’t go through' : name + ' is connected' }}</b>
+          <p v-if="state === 'busy'">On it now. The answer comes back in the card’s chat.</p>
+          <p v-else-if="state === 'error'">Open it below to see why, then ask again.</p>
+          <p v-else>Ready for your requests. Ask on any card, or press <b>Do the next step</b>.</p>
+        </div>
+      </div>
+      <div v-else class="connect">
         <div class="connect-hero">
           <div class="connect-glow" aria-hidden="true"></div>
           <img class="connect-bee" :src="logo" alt="" />
@@ -105,7 +138,8 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
         <div class="connect-wait" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span>Waiting for your agent. I turn green the moment it’s here.</span></div>
         <p class="connect-foot">{{ heard }} It stays connected while you keep it open.</p>
       </div>
-      <div v-if="!claude.items.length" class="tray-empty">No requests yet.</div>
+      <p v-if="groups.length" class="connect-label">Recent requests</p>
+      <div v-else-if="claude.listening" class="tray-empty">No requests yet.</div>
       <!-- one row per card: the requests about the same card sit together. The row is a link: it opens the card with its chat showing,
            where the answers are. The list itself never shows the conversation. -->
       <button v-for="g in groups" :key="g.key" class="req" :class="g.status" @click="openGroup(g)" :title="g.path ? 'Open the card and its chat' : ''">

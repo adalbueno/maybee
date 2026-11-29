@@ -18,7 +18,7 @@ const STAFF_ROLE = /^(owner|admin|group-admin|group-owner)$/i
 export const NO_SESSION_MS = 6 * 3600 * 1000
 export const SESSION_MAX_MS = 24 * 3600 * 1000
 // A check nobody answered in this time counts as failed, so the owner's requests do not wait forever.
-export const VERIFY_TIMEOUT_MS = 12 * 60 * 1000 // the listener may wait up to 10 minutes for the owner to log in to Skool
+export const VERIFY_TIMEOUT_MS = 45 * 60 * 1000 // the listener waits up to 30 minutes for the owner to press the login button, then 10 for the login
 
 // Run in the Skool page by the agent's browser tool. Skool renders the page's data into __NEXT_DATA__; only the
 // membership fields leave the page, never the name, the e-mail or other groups.
@@ -60,8 +60,8 @@ export function decide(record, listener, now = Date.now()) {
   return 'unknown'
 }
 
-export const MEMBERS_ONLY = `Connecting an agent to Maybee is for **How I Premium and VIP** members. The board, the cards and your files stay free to use.\n\n[Join How I](${JOIN_URL}), then send your message again.`
-export const couldNotVerify = details => `I could not check your How I membership${details ? `: ${details}` : '.'}\n\nSend your message again: if Maybee's Skool window opens, log in to Skool there. It is needed once; after that the check runs without a window.`
+export const MEMBERS_ONLY = `Working with your agent in Maybee is a **Premium** feature, included with How I Premium and VIP. The board, the cards and your files stay free to use.\n\n[Get Premium](${JOIN_URL}), then send your message again.`
+export const couldNotVerify = details => `I could not check your Premium membership${details ? `: ${details}` : '.'}\n\nSend your message again: if Maybee's Skool window opens, log in to Skool there. It is needed once; after that the check runs without a window.`
 
 // What the agent is told for a Verify membership request. `membership` and `status` are the commands to run.
 export function verifyInstructions(r, { membership, status }) {

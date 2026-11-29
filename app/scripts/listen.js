@@ -19,7 +19,7 @@ import { runPending, preflight } from '../lib/resume.js'
 import { detachSelf } from '../lib/detach.js'
 import { revealInFolder } from '../lib/reveal-folder.js'
 import { checkMembership, chromeFor } from '../lib/skool-check.js'
-import { MEMBERSHIP_ACTION } from '../lib/membership.js'
+import { MEMBERSHIP_ACTION, readMembership, decide } from '../lib/membership.js'
 const data = DATA_DIR
 const here = path.dirname(fileURLToPath(import.meta.url))
 // The requests live in the workspace (lib/requests.js). --workspace <folder> names it (a hosted page's folder); without it,
@@ -73,17 +73,41 @@ const revealing = new Set()
 // Without a Chromium browser on this machine it is left to the agent, which uses its browser tool.
 const chrome = process.env.MAYBEE_SKOOL_CHECK === 'agent' ? null : chromeFor() // MAYBEE_SKOOL_CHECK=agent leaves it to the agent
 const checking = new Set()
+let activeChecks = 0 // one at a time: two Chromes cannot share the profile
 function verifyOwn(root, r) {
   checking.add(r.id)
+  activeChecks++
   const startedAt = new Date().toISOString()
   updateRequest(root, r.id, { status: 'working', startedAt })
-  checkMembership({ exe: chrome, onLogin: () => { try { updateRequest(root, r.id, { progress: 'login' }) } catch {} } })
+  // a login is needed: the app shows a modal and the window opens when the owner presses its button (loginNow on the request)
+  const waitForGo = async () => {
+    const end = Date.now() + 30 * 60000
+    while (Date.now() < end) {
+      const now = listRequests(root).find(x => x.id === r.id)
+      if (now && now.loginNow) return true
+      await new Promise(res => setTimeout(res, 1000))
+    }
+    return false
+  }
+  const mark = progress => { try { updateRequest(root, r.id, { progress }) } catch {} }
+  checkMembership({ exe: chrome, onLogin: () => mark('login-ready'), waitForGo, onWindow: () => mark(r.switchAccount ? 'switching' : 'login'), switchAccount: !!r.switchAccount })
     .catch(e => ({ result: 'unreadable', details: String(e && e.message || e) }))
     .then(res => { try { updateRequest(root, r.id, { status: 'done', progress: null, membership: res, reply: res.details, doneAt: new Date().toISOString() }) } catch {} })
+    .finally(() => { activeChecks-- })
 }
+// The hosted app's rule, kept here too: no request reaches the agent before its How I membership is confirmed for this very
+// session (.maybee/membership.json, written by the page). Only the Verify membership request (and Show in folder, which the
+// listener does itself) passes before that. Installs of the hosted app run from .maybee/agent; the local app has no such check.
+const HOSTED = here.split(path.sep).slice(-2).join('/') === '.maybee/agent'
+const projectOf = root => path.basename(path.dirname(root)) === 'workspaces' ? path.dirname(path.dirname(root)) : root
+function memberNow(root) {
+  if (!HOSTED) return true
+  return decide(readMembership(projectOf(root)), { session: bridge ? bridge.sessionId : null }) === 'member'
+}
+export const allowed = (root, r) => r.action === MEMBERSHIP_ACTION || memberNow(root)
 function handleOwn(root) {
   for (const r of listRequests(root)) {
-    if (chrome && r.action === MEMBERSHIP_ACTION && r.status === 'pending' && !checking.has(r.id)) { verifyOwn(root, r); continue }
+    if (chrome && r.action === MEMBERSHIP_ACTION && r.status === 'pending' && !checking.has(r.id)) { if (activeChecks === 0) verifyOwn(root, r); continue }
     if (r.action !== REVEAL_ACTION || r.status !== 'pending' || revealing.has(r.id)) continue
     revealing.add(r.id)
     const abs = path.resolve(root, String(r.text || '.'))
@@ -100,7 +124,7 @@ function tick() {
   const root = rootNow()
   try { handleOwn(root) } catch {}
   // a held request waits for the app (the membership check, lib/membership.js)
-  const pending = listRequests(root).filter(r => r.status === 'pending' && !r.hold && r.action !== REVEAL_ACTION)
+  const pending = listRequests(root).filter(r => r.status === 'pending' && !r.hold && r.action !== REVEAL_ACTION && allowed(root, r))
   // the commands printed for these requests name their workspace, so they still find them after a switch
   setWorkspaceFlag(root)
   if (pending.length && watch) {
@@ -125,7 +149,7 @@ async function resumeTick() {
   try { handleOwn(rootNow()) } catch {}
   if (!busy) {
     busy = true
-    try { await runPending({ root: rootNow(), bridge, dataDir: data, scriptsDir: here, timeoutMs: Number(process.env.MAYBEE_RUN_TIMEOUT_MIN || 15) * 60000, log: m => console.log(m) }) }
+    try { await runPending({ root: rootNow(), bridge, dataDir: data, scriptsDir: here, allow: r => allowed(rootNow(), r), timeoutMs: Number(process.env.MAYBEE_RUN_TIMEOUT_MIN || 15) * 60000, log: m => console.log(m) }) }
     catch (e) { console.error(e.message) }
     busy = false
   }

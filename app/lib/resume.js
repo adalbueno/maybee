@@ -62,8 +62,9 @@ function runProcess({ bin, args, cwd, timeoutMs }) {
 }
 
 // Runs every pending request, one at a time. Returns how many it ran.
-export async function runPending({ root, bridge, dataDir, scriptsDir, timeoutMs = 15 * 60000, log = () => {} }) {
-  const pending = read(root).filter(r => r.status === 'pending' && !r.hold && r.action !== 'Show in folder') // the listener opens the folder itself
+export async function runPending({ root, bridge, dataDir, scriptsDir, timeoutMs = 15 * 60000, log = () => {}, allow = () => true }) {
+  // the listener opens the folder itself; `allow` is the hosted app's membership rule (scripts/listen.js)
+  const pending = read(root).filter(r => r.status === 'pending' && !r.hold && r.action !== 'Show in folder' && allow(r))
   setWorkspaceFlag(root) // the agent's commands name this workspace
   for (const r of pending) {
     update(root, r.id, { status: 'working' })

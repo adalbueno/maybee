@@ -7,8 +7,9 @@ import Board from './components/Board.vue'
 import Library from './components/Library.vue'
 import ClaudeTray from './components/ClaudeTray.vue'
 import Onboarding from './components/Onboarding.vue'
+import AgentGate from './components/AgentGate.vue'
 import AccessGate from './components/AccessGate.vue'
-import { claude, refreshInbox } from './ask.js'
+import { claude, refreshInbox, agentReady } from './ask.js'
 
 // the logo gives a wiggle on hover and a spin with a bounce on click
 const logoSpin = ref(false)
@@ -280,7 +281,11 @@ function connect() {
 function onKey(e) { if (e.key === 'Escape' && open.value) closeViewer() }
 // the listener usually comes up a few seconds after the app opens: when it does and the first-run chat is still owed, it opens then
 let setupPending = false
-watch(() => claude.listening, on => { if (on && setupPending) { setupPending = false; showOnboarding.value = true } })
+const setupPendingNow = ref(false) // the same, for the agent's modal: when the first-run chat comes next, it is the welcome
+// in the hosted app the agent is ready once its How I membership is confirmed (remote/api.js): the chat waits for that, so it never
+// opens while the owner is logging in to Skool
+watch(agentReady, on => { if (on && setupPending) { setupPending = false; setupPendingNow.value = false; showOnboarding.value = true } })
+
 async function loadSetup() {
   try {
     setup.value = await fetch('/api/setup').then(r => r.json())
@@ -288,8 +293,9 @@ async function loadSetup() {
     // the first-run chat needs an assistant to read the answers: with none listening the board opens directly, and the chat
     // waits for the next load with an assistant (nothing is marked as skipped). ?setup=1 always opens it.
     if (needed && !forceSetup) await refreshInbox()
-    showOnboarding.value = forceSetup || (needed && claude.listening)
+    showOnboarding.value = forceSetup || (needed && agentReady())
     setupPending = needed && !showOnboarding.value
+    setupPendingNow.value = setupPending
     forceSetup = false
   } catch {}
 }
@@ -410,6 +416,7 @@ onBeforeUnmount(() => { es && es.close(); clearInterval(heartbeatTimer); window.
   <div class="shell" :class="{ 'with-viewer': open, 'max-viewer': open && maxed, onboarding: showOnboarding }" @click="workspaceMenuOpen = false">
     <AccessGate v-if="!accessReady || previewGate" :preview="previewGate" @verified="accessVerified" />
     <Onboarding v-if="showOnboarding" @done="onboardingDone" />
+    <AgentGate v-if="!showOnboarding" :onboarding-next="setupPendingNow" />
     <header class="top">
       <div class="brand">
         <img class="mark" :class="{ spin: logoSpin }" :src="logo" alt="Maybee: home" title="Home: the Now column" @click="goHome" />

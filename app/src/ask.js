@@ -1,7 +1,9 @@
 // Shared "Ask AI" state: the inbox, whether a session is listening, which agent it is, and sending a request.
 import { reactive } from 'vue'
 
-export const claude = reactive({ listening: false, heardAt: null, bridge: null, items: [], toast: '', failed: false })
+export const claude = reactive({ listening: false, heardAt: null, bridge: null, items: [], toast: '', failed: false, membership: 'member' })
+// The agent can take requests: it listens and, in the hosted app, its How I membership is confirmed (the local app has no such check).
+export const agentReady = () => claude.listening && claude.membership === 'member'
 
 // what the listener writes when a request could not be answered (see scripts/listen.js)
 const FAILURE = /^(Could not start |The \w+ run (took longer than|ended without an answer))/
@@ -9,7 +11,8 @@ const FAILURE = /^(Could not start |The \w+ run (took longer than|ended without 
 // A request counts as work from the moment it is sent (pending or in line), not only once the assistant marks it as running: a quick answer
 // would otherwise never be seen between two polls. Old requests nobody picked up (older than 30 minutes) do not keep the bee yellow.
 const inFlight = i => i.status === 'working' || ((i.status === 'pending' || i.status === 'queued') && Date.now() - Date.parse(i.at) < 30 * 60000)
-export const beeState = (live = true) => !live ? 'off' : !claude.listening ? 'idle' : claude.items.some(inFlight) ? 'busy' : claude.failed ? 'error' : 'ok'
+// an agent whose How I membership is not confirmed (hosted app) is not connected: the bee stays grey
+export const beeState = (live = true) => !live ? 'off' : !agentReady() ? 'idle' : claude.items.some(inFlight) ? 'busy' : claude.failed ? 'error' : 'ok'
 
 // "Codex · 01a1e4…": the agent that answers and the start of its session id (null when no listener ever recorded one)
 const NAMES = { claude: 'Claude', codex: 'Codex' }
@@ -22,6 +25,7 @@ export async function refreshInbox() {
     claude.listening = r.listening
     claude.heardAt = r.heardAt || null
     claude.bridge = r.bridge || null
+    claude.membership = r.membership || 'member' // only the hosted app checks it (remote/api.js)
     claude.items = r.items
     const last = r.items.find(i => i.status === 'done') // the list comes newest first
     claude.failed = !!(last && FAILURE.test(last.reply || ''))

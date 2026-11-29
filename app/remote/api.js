@@ -10,7 +10,7 @@ import { buildIndex, feed, numbers, library, search, readNote, resolveName, stat
 import { board, backlog, setStage, deleteCard, logChange, createCard, placeCard, topOfColumn, restoreRanks, ranksOf, ORDER_NAMES } from '../lib/board.js'
 import { desktop, setFields, dayKey, withFiles, routinesOn, overviewState, resolveWaiting } from '../lib/desktop.js'
 import { initInbox, readInbox, addRequest, listening, lastHeard, promptFor } from '../lib/inbox.js'
-import { listenerInfo, rewriteRequest, updateRequest, getRequest } from '../lib/requests.js'
+import { listenerInfo, rewriteRequest, updateRequest, getRequest, addRequest as addChannelRequest } from '../lib/requests.js'
 import { MEMBERSHIP_ACTION, MEMBERSHIP_SCOPE, VERIFY_TIMEOUT_MS, MEMBERS_ONLY, couldNotVerify, readMembership, writeMembership, decide } from '../lib/membership.js'
 import { ready } from '../lib/ready.js'
 import { movePath, renamePath, trashPath, restorePath } from '../lib/files.js'
@@ -84,6 +84,16 @@ async function switchWorkspace(name) {
 let verifying = null // { id, root, session, agent }
 
 function membershipState() { return decide(readMembership(BASE), listenerInfo(ROOT)) }
+// What the page shows about it: none (no agent), checking, login (the owner has to log in to Skool in the window that
+// opened), member, denied, or failed (the check could not tell; the next request tries again).
+function membershipStatus() {
+  if (!listening()) return 'none'
+  if (verifying) { const r = getRequest(verifying.root, verifying.id); return r && ['login', 'login-ready', 'switching'].includes(r.progress) ? r.progress : 'checking' }
+  const st = membershipState()
+  if (st === 'member' || st === 'denied') return st
+  const rec = readMembership(BASE), info = listenerInfo(ROOT)
+  return rec && rec.session === (info.session || null) && rec.result !== 'member' ? 'failed' : 'checking'
+}
 
 function settleVerification() {
   const v = verifying
@@ -104,6 +114,11 @@ function settleVerification() {
 
 function checkMembership() {
   let settled = null
+  // after a reload the page forgets the check it started: pick up the one that is still running
+  if (!verifying) {
+    const open = readInbox().filter(r => r.action === MEMBERSHIP_ACTION && r.status !== 'done' && Date.now() - Date.parse(r.at) < VERIFY_TIMEOUT_MS).pop()
+    if (open) { const info = listenerInfo(ROOT); verifying = { id: open.id, root: ROOT, session: info.session || null, agent: info.agent || null } }
+  }
   if (verifying && !(settled = settleVerification())) return
   const held = readInbox().filter(r => r.hold && r.status === 'pending')
   const now = () => new Date().toISOString()
@@ -636,7 +651,21 @@ export async function handle(method, pathname, q, readBody) {
     if (pathname === '/api/inbox') {
       const all = readInbox().filter(r => r.action !== REVEAL_ACTION) // the listener's own errands, not the agent's
       const items = q.path ? all.filter(r => r.path === String(q.path)).slice(-30) : all.slice(-20)
-      return json({ listening: listening(), heardAt: lastHeard(), bridge: null, items: items.reverse() })
+      const info = listenerInfo(ROOT) // which agent listens, from its heartbeat
+      return json({ listening: listening(), heardAt: lastHeard(), bridge: info.agent ? { agent: info.agent, sessionId: info.session || '' } : null, membership: membershipStatus(), items: items.reverse() })
+    }
+    // the owner pressed the button in the membership modal: the listener opens the Skool window now (scripts/listen.js)
+    if (pathname === '/api/membership/login' && method === 'POST') {
+      if (verifying) { rewriteRequest(verifying.root, verifying.id, { loginNow: true }); return json({ ok: true }) }
+      // a second click, or the membership was just confirmed: no second check
+      const last = readMembership(BASE)
+      if (membershipState() === 'member' || (last && Date.now() - Date.parse(last.checkedAt) < 15000)) return json({ ok: true })
+      // not a member, or the check could not tell: a new check that opens Skool so the owner can log in with their member account
+      if (!listening()) return json({ error: 'Connect your agent first.' }, 409)
+      const info = listenerInfo(ROOT)
+      const req = addChannelRequest(ROOT, { action: MEMBERSHIP_ACTION, text: '', path: MEMBERSHIP_SCOPE, title: null, workspace: WORKSPACE, loginNow: true, switchAccount: true })
+      verifying = { id: req.id, root: ROOT, session: info.session || null, agent: info.agent || null }
+      return json({ ok: true })
     }
     if (pathname === '/api/ask' && method === 'POST') {
       const b = await body()
