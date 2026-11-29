@@ -1,0 +1,32 @@
+# Maybee changelog
+
+What changed in each version of Maybee, for the people who use it. Newest first. Work that is not in a version yet sits
+under **Unreleased**; when a version is tagged, that section becomes the version's notes (and its GitHub release).
+
+## Unreleased
+
+- **Your agent's door, in modals.** When your agent connects, Maybee checks your Premium membership and says so. If it
+  needs you to log in to Skool, one button opens it, and only when you press it. Without Premium, you see what your agent
+  would do for you and how to get it.
+- **Nothing reaches your agent before your membership is confirmed.** Your requests wait, and are answered for you when
+  the check says no.
+- **Welcome back, by name.** When Chrome keeps your folder's permission, Maybee greets you and opens your folder by
+  itself in a couple of seconds. You can still choose another folder while it opens.
+- **Simpler screens.** The folder screens and the connect panel use plain words, in the same look as the first-run chat.
+  Claude connects by itself when you open it in your folder: no message to paste.
+- **The Maybee skill** for Claude and Codex: download it at [heymaybee.com/skill](https://heymaybee.com/skill).
+
+## 1.0.0 (29 Nov 2026)
+
+**Maybee moves to the browser:** [my.heymaybee.com](https://my.heymaybee.com). There is nothing to install.
+
+- **Pick a folder, and you're in.** Maybee works in a folder on your computer, in Chrome or Edge. Your files stay with
+  you: nothing is uploaded. An empty folder gets a first workspace with a short tour.
+- **Your agent works in the same folder.** Open Claude or Codex in it, and Maybee's requests reach it there. The first
+  time, a short chat sets up your project.
+- **Everything the app did, in the browser:** the board, the cards and their chats, the Brain, the Inbox, more than one
+  workspace, importing a playbook, opening a file in your file manager, and routines that run by themselves while your
+  agent is connected.
+- **For How I Premium and VIP members:** working with your agent in Maybee checks your membership on Skool, in your own
+  Chrome.
+- **The local app (0.x) stays as it is,** and your folder works in the browser as it is.

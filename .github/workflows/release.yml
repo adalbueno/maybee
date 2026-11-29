@@ -1,17 +1,41 @@
 name: Build and publish release
 
-# The local app's package (0.x). From 1.0.0 Maybee is the hosted app at my.heymaybee.com, deployed by Vercel from main,
-# so a v1+ tag publishes no package and anyone on the local app stays on the last 0.x release.
+# v0 tags: the local app's package. From 1.0.0 Maybee is the hosted app at my.heymaybee.com, deployed by Vercel from main:
+# a v1+ tag only publishes the version's notes (its section of CHANGELOG.md), with no package and not as the "latest"
+# release, so the local app's installer (releases/latest) keeps getting the last 0.x package.
 on:
   push:
     tags:
-      - 'v0.*.*'
+      - 'v*.*.*'
 
 permissions:
   contents: write
 
 jobs:
+  notes:
+    if: ${{ !startsWith(github.ref_name, 'v0.') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Take this version's notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## / { if (found) exit; if (index($0, "## " v " ") == 1 || $0 == "## " v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+
+      - name: Create GitHub release (notes only, not latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Maybee ${GITHUB_REF_NAME#v}" --notes-file notes.md --latest=false
+
   release:
+    if: ${{ startsWith(github.ref_name, 'v0.') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
