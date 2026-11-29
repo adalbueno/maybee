@@ -8,7 +8,7 @@ const shim = f => fileURLToPath(new URL(`./remote/shims/${f}`, import.meta.url))
 
 // The agent's side of the bridge, bundled for the hosted page to install into a folder (.maybee/agent/): one file per script,
 // Node only, no npm install. The browser script stays out: an agent uses a browser extension, or installs Playwright when needed.
-const AGENT_SCRIPTS = ['listen', 'reply', 'status', 'output', 'deliverable']
+const AGENT_SCRIPTS = ['listen', 'reply', 'status', 'output', 'deliverable', 'membership']
 function agentBundle() {
   const id = 'virtual:maybee-agent', resolved = '\0' + id
   return {
@@ -35,8 +35,22 @@ function agentBundle() {
   }
 }
 
+// A static host (GitHub Pages, Netlify, any web server) answers an address it has no file for with 404.html: a copy of the
+// page lets the app open on its own addresses (/<workspace>/workspace) when the page is reloaded there.
+function spaFallback() {
+  return {
+    name: 'maybee-spa-fallback',
+    apply: 'build',
+    async writeBundle(options) {
+      const fs = await import('node:fs')
+      const path = await import('node:path')
+      fs.copyFileSync(path.join(options.dir, 'index.html'), path.join(options.dir, '404.html'))
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: mode === 'remote' ? [vue(), agentBundle()] : [vue()],
+  plugins: mode === 'remote' ? [vue(), agentBundle(), spaFallback()] : [vue()],
   logLevel: 'warn',
   ...(mode === 'remote' ? {
     resolve: {

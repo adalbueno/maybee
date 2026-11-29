@@ -17,6 +17,7 @@ import { listRequests, updateRequest, touchHeartbeat } from '../lib/requests.js'
 import { registerBridge } from '../lib/bridge.js'
 import { runPending, preflight } from '../lib/resume.js'
 import { detachSelf } from '../lib/detach.js'
+import { revealInFolder } from '../lib/reveal-folder.js'
 const data = DATA_DIR
 const here = path.dirname(fileURLToPath(import.meta.url))
 // The requests live in the workspace (lib/requests.js). --workspace <folder> names it (a hosted page's folder); without it,
@@ -49,7 +50,7 @@ const alive = pid => { try { process.kill(pid, 0); return true } catch { return 
 // A running listener writes the heartbeat every 2 seconds, so a heartbeat older than 10 seconds means the old one is gone.
 const beating = () => { try { return Date.now() - Number(fs.readFileSync(beat, 'utf8')) < 10000 } catch { return false } }
 // The app reads the heartbeat in the workspace; the copy in the data folder is for maybee.sh status and stop.
-const heartbeat = () => { fs.writeFileSync(beat, String(Date.now())); try { touchHeartbeat(rootNow()) } catch {} }
+const heartbeat = () => { fs.writeFileSync(beat, String(Date.now())); try { touchHeartbeat(rootNow(), { agent: bridge ? bridge.agent : null, session: bridge ? bridge.sessionId : null }) } catch {} }
 if (resume) {
   try {
     const old = JSON.parse(fs.readFileSync(pidFile, 'utf8'))
@@ -62,10 +63,29 @@ try { bridge = registerBridge({ agent: agentFlag }) } catch (e) { if (agentFlag 
 function writePid() { fs.writeFileSync(pidFile, JSON.stringify({ pid: process.pid, mode: resume ? 'resume' : watch ? 'watch' : 'once', agent: bridge && bridge.agent, startedAt: new Date().toISOString() })) }
 process.on('exit', () => { try { if (JSON.parse(fs.readFileSync(pidFile, 'utf8')).pid === process.pid) fs.unlinkSync(pidFile) } catch {} })
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0))
+// "Show in folder" from the hosted app: the page cannot know where the folder is on disk, the listener does. It opens
+// the file manager itself and answers at once, with no agent turn.
+export const REVEAL_ACTION = 'Show in folder'
+const revealing = new Set()
+function handleOwn(root) {
+  for (const r of listRequests(root)) {
+    if (r.action !== REVEAL_ACTION || r.status !== 'pending' || revealing.has(r.id)) continue
+    revealing.add(r.id)
+    const abs = path.resolve(root, String(r.text || '.'))
+    const inside = abs === root || abs.startsWith(root + path.sep)
+    let st = null
+    try { st = inside && fs.statSync(abs) } catch {}
+    const done = reply => { try { updateRequest(root, r.id, { status: 'done', reply, doneAt: new Date().toISOString() }) } catch {} }
+    if (!st) { done(inside ? 'not found' : 'outside the workspace'); continue }
+    revealInFolder(abs, st.isDirectory()).then(() => done('opened'), () => done('could not open the folder'))
+  }
+}
 function tick() {
   heartbeat()
   const root = rootNow()
-  const pending = listRequests(root).filter(r => r.status === 'pending')
+  try { handleOwn(root) } catch {}
+  // a held request waits for the app (the membership check, lib/membership.js)
+  const pending = listRequests(root).filter(r => r.status === 'pending' && !r.hold && r.action !== REVEAL_ACTION)
   // the commands printed for these requests name their workspace, so they still find them after a switch
   setWorkspaceFlag(root)
   if (pending.length && watch) {
@@ -87,6 +107,7 @@ function tick() {
 let busy = false
 writePid()
 async function resumeTick() {
+  try { handleOwn(rootNow()) } catch {}
   if (!busy) {
     busy = true
     try { await runPending({ root: rootNow(), bridge, dataDir: data, scriptsDir: here, timeoutMs: Number(process.env.MAYBEE_RUN_TIMEOUT_MIN || 15) * 60000, log: m => console.log(m) }) }

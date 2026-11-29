@@ -14,8 +14,10 @@ export function listening() { return !!root && channel.listening(root) }
 // When a session last listened (ms since epoch), or null if none ever did.
 export function lastHeard() { return root ? channel.lastHeard(root) : null }
 
-export function addRequest({ action, text, path: p, title, workspace, about, files }) {
+export function addRequest({ action, text, path: p, title, workspace, about, files, hold }) {
   const req = { action: String(action || 'ask').slice(0, 60), text: String(text || '').slice(0, 2000), path: p || null, title: title || null, workspace: workspace || null }
+  // waits for the app before the listener takes it (the hosted app's membership check, lib/membership.js)
+  if (hold) req.hold = String(hold)
   // the note open beside a page's chat (the Inbox), so the agent knows what "this" is
   if (about && typeof about === 'string') req.about = about.slice(0, 300)
   // files the owner attached in the chat (saved in attachments/ first), as paths inside the workspace

@@ -67,9 +67,26 @@ export function updateRequest(root, id, fields) {
   return { ...getRequest(root, id) }
 }
 
-export function touchHeartbeat(root) {
+// The app's side: changes a request it wrote (a request held until the membership is checked, then let go).
+// `undefined` removes a field.
+export function rewriteRequest(root, id, fields) {
+  const file = path.join(requestsDir(root), id + '.json')
+  const req = readJSON(file)
+  if (!req) return null
+  const next = { ...req, ...fields }
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]
+  writeJSON(file, next)
+  return next
+}
+
+// `info` says which agent and session is listening ({ agent, session }), for the membership check (lib/membership.js).
+export function touchHeartbeat(root, info = null) {
   fs.mkdirSync(channelDir(root), { recursive: true })
-  fs.writeFileSync(heartbeatFile(root), String(Date.now()))
+  fs.writeFileSync(heartbeatFile(root), info ? JSON.stringify({ at: Date.now(), ...info }) : String(Date.now()))
+}
+// What the listener said about itself: { agent, session }, or {} (an older listener wrote only the time).
+export function listenerInfo(root) {
+  try { const v = JSON.parse(fs.readFileSync(heartbeatFile(root), 'utf8')); return v && typeof v === 'object' ? v : {} } catch { return {} }
 }
 // A listener is there when it touched the heartbeat in the last 20 seconds.
 export function lastHeard(root) { try { return fs.statSync(heartbeatFile(root)).mtimeMs } catch { return null } }

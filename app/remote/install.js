@@ -59,6 +59,10 @@ Never start the listener with nohup, & or a subshell: the app would show it as l
 
 The listener follows the workspace open in the app (\`.maybee/active-workspace.json\`). Answer each request with the reply command it gives you; the app shows the answer in the card's chat.
 
+## The first request: Verify membership
+
+Connecting an agent to Maybee is for How I Premium and VIP members. When a session connects, the first request is **Verify membership**: open the How I page on Skool in the owner's browser with your browser tool, run the short script the request gives you, and pass what it returns to \`.maybee/agent/membership.js\`. The owner's other requests wait until it is done. The script reads only the membership (plan and role), never the owner's name or e-mail. Do not decide the result yourself.
+
 ## Rules
 
 - Anything that goes outside the project (publishing, sending messages, buying) waits for the owner's explicit OK in the chat.
@@ -84,7 +88,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const listen = path.join(here, 'listen.js')
-const ctx = 'Maybee: start the Maybee listener now. If you have the Monitor tool, run node "' + listen + '" --watch 29 with it (timeout_ms 1800000, one notification per output line): it prints one MAYBEE REQUEST line per request. It ends itself at 29 minutes with a MAYBEE LISTENER ENDED line: when you see it, or Monitor reports that it expired, run the same command again right away. Otherwise run node "' + listen + '" 55 with the shell tool\\'s own background mode; it exits when a request arrives, so start it again after each one. Never use nohup, & or a subshell. For each request, do it and answer with the reply command the request gives you. Anything that goes outside the project (publishing, messages) waits for the owner\\'s OK in the chat. See AGENTS.md.'
+const ctx = 'Maybee: start the Maybee listener now. If you have the Monitor tool, run node "' + listen + '" --watch 29 with it (timeout_ms 1800000, one notification per output line): it prints one MAYBEE REQUEST line per request. It ends itself at 29 minutes with a MAYBEE LISTENER ENDED line: when you see it, or Monitor reports that it expired, run the same command again right away. Otherwise run node "' + listen + '" 55 with the shell tool\\'s own background mode; it exits when a request arrives, so start it again after each one. Never use nohup, & or a subshell. The first request of a session is Verify membership: do what it says with your browser tool (Claude in Chrome). For each request, do it and answer with the reply command the request gives you. Anything that goes outside the project (publishing, messages) waits for the owner\\'s OK in the chat. See AGENTS.md.'
 process.stdout.write(JSON.stringify({ systemMessage: 'Maybee: connecting to the app', hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: ctx } }))
 `
 const CLAUDE_SETTINGS = JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.maybee/agent/session-start.js"' }] }] } }, null, 2) + '\n'

@@ -46,7 +46,7 @@ function openGroup(g) {
   open.value = false
   emit('open', g.path.startsWith('@') ? { path: g.path } : { path: g.path, chat: Date.now() })
 }
-const statusText = r => r.status === 'done' ? 'Done' : r.status === 'working' ? 'Running now' : r.status === 'queued' ? 'In line' : 'Waiting'
+const statusText = r => r.status === 'done' ? 'Done' : r.status === 'working' ? 'Running now' : r.status === 'queued' ? 'In line' : r.hold ? 'Checking membership' : 'Waiting'
 // what was asked, without the word Request: the text when there is one, otherwise the button that was pressed
 const what = r => r.action === 'Request' ? r.text : r.action === 'Run routine' && /started by/i.test(r.text || '') ? 'Run routine' : r.action + (r.text ? ': ' + r.text : '')
 // "Connect your agent": what to do when nobody listens. The agent runs on the owner's computer (the Claude app, Codex in the

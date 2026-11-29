@@ -2,6 +2,7 @@
 // the listener adds them to what it prints, or passes them to the agent it starts. No agent is named here.
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { MEMBERSHIP_ACTION, verifyInstructions } from './membership.js'
 
 // The About page's chat (gone; its old requests are handled like the Brain's)
 export const ABOUT_SCOPE = '@about'
@@ -21,6 +22,7 @@ export function setWorkspaceFlag(dir) { wsFlag = dir ? ' --workspace "' + dir + 
 const status = dir => 'node "' + path.join(dir, 'status.js') + '"' + wsFlag
 const reply = dir => 'node "' + path.join(dir, 'reply.js') + '"' + wsFlag
 const output = dir => 'node "' + path.join(dir, 'output.js') + '"' + wsFlag
+const membership = dir => 'node "' + path.join(dir, 'membership.js') + '"' + wsFlag
 
 // Everything the agent makes lives on a card, so the owner finds it where they look and is told it is ready.
 export function showWork(dir = scriptsDir) {
@@ -32,6 +34,7 @@ export const ACTIONS = 'Do: "Do the next step" = the note\'s next_step, then wri
 
 // One request on one line: the request, what to do, and how to mark it running and done.
 export function requestLine(r, dir = scriptsDir) {
+  if (r.action === MEMBERSHIP_ACTION) return 'MAYBEE REQUEST ' + JSON.stringify(r) + ' | ' + verifyInstructions(r, { membership: membership(dir), status: status(dir) })
   return 'MAYBEE REQUEST ' + JSON.stringify(r) + ' | ' + showWork(dir) + ' ' + ACTIONS + ' First: ' + status(dir) + ' start ' + r.id + ' . When done: ' + reply(dir) + ' ' + r.id + ' "short reply" (the app renders Markdown: short paragraphs, a list for several points, **bold** for the one thing to notice, no wall of text)'
 }
 
@@ -42,6 +45,7 @@ export function batchInstructions(dir = scriptsDir) {
     ACTIONS,
     'Before each one: ' + status(dir) + ' start <id> (the app shows it as running). When done: ' + reply(dir) + ' <id> "short reply"',
     'Every line you add to logs/CHANGELOG.md has the local date and the time: - YYYY-MM-DD HH:MM: what changed (ideas/Card title.md). The app shows the time in each card\'s Changes tab.',
+    'A "' + MEMBERSHIP_ACTION + '" request is not about a note: ' + verifyInstructions({ id: '<id>' }, { membership: membership(dir), status: status(dir) }),
     'Running a routine on your own (from the chat)? ' + status(dir) + ' start --path "<note path>" first, then reply.js <id> when done.',
   ]
 }

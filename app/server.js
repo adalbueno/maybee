@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { buildIndex, feed, numbers, library, search, readNote, resolveName, statFile, isHidden, allPaths, getIndex } from './lib/project.js'
 import { board, backlog, setStage, deleteCard, logChange, createCard, placeCard, topOfColumn, restoreRanks, ranksOf, ORDER_NAMES } from './lib/board.js'
 import { desktop, setFields, dayKey, nowCards, withFiles, routinesOn, overviewState, resolveWaiting } from './lib/desktop.js'
@@ -18,6 +18,7 @@ import { ready } from './lib/ready.js'
 import { movePath, renamePath, trashPath, restorePath, saveAttachment } from './lib/files.js'
 import { initSnapshots, snapshot, diffFor } from './lib/snapshots.js'
 import { verifySkool } from './local-skool-verifier.js'
+import { revealInFolder } from './lib/reveal-folder.js'
 import { ensureBrowser, holdBrowser, defaultChromiumBrowser } from './lib/browser.js'
 import { watchChangelog, stampChangelog } from './lib/changelog-stamp.js'
 import { dataPath, DATA_DIR } from './lib/paths.js'
@@ -323,32 +324,6 @@ async function openMaybeeWindow() {
     child.once('spawn', () => { child.unref(); resolve() })
   })
   return { opened: true }
-}
-
-// Opens the system's file manager: on a folder, that folder; on a file, its folder with the file selected where the
-// system can (Finder, Explorer, and on Linux any file manager that speaks org.freedesktop.FileManager1).
-async function revealInFolder(abs, isDir) {
-  const { spawn } = await import('node:child_process')
-  const run = (cmd, args) => new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true })
-    child.once('error', reject)
-    child.once('spawn', () => { child.unref(); resolve(child) })
-  })
-  if (process.platform === 'darwin') return run('open', isDir ? [abs] : ['-R', abs])
-  if (process.platform === 'win32') return run('explorer.exe', isDir ? [abs] : [`/select,${abs}`])
-  if (!isDir) {
-    // wait for gdbus to answer: when no file manager owns the name it fails, and the folder opens instead
-    const ok = await new Promise(resolve => {
-      const uri = pathToFileURL(abs).href
-      const child = spawn('gdbus', ['call', '--session', '--dest', 'org.freedesktop.FileManager1', '--object-path', '/org/freedesktop/FileManager1',
-        '--method', 'org.freedesktop.FileManager1.ShowItems', `['${uri.replace(/'/g, '%27')}']`, ''], { stdio: 'ignore' })
-      const timer = setTimeout(() => { child.kill(); resolve(false) }, 4000)
-      child.once('error', () => { clearTimeout(timer); resolve(false) })
-      child.once('exit', code => { clearTimeout(timer); resolve(code === 0) })
-    })
-    if (ok) return
-  }
-  return run('xdg-open', [isDir ? abs : path.dirname(abs)])
 }
 
 function openMaybeeAfterAccess() {
@@ -709,7 +684,9 @@ async function main() {
       root: APP_DIR,
       // Inline config: Vite would otherwise write a temp file next to vite.config.js.
       configFile: false,
-      plugins: [vue()],
+      // The hosted page's code (remote/, behind MODE === 'remote' in main.js) never runs here, but Vite's dependency scan
+      // still follows it; its build-time module gets an empty stand-in so the scan does not fail.
+      plugins: [vue(), { name: 'no-hosted-agent', resolveId: id => id === 'virtual:maybee-agent' ? '\0maybee-agent-empty' : null, load: id => id === '\0maybee-agent-empty' ? 'export const version = "", files = {}' : null }],
       logLevel: 'warn',
       cacheDir: dataPath('vite-cache'),
       server: { middlewareMode: true, hmr: { server } },
@@ -1030,7 +1007,7 @@ async function main() {
       }
       if (url.pathname === '/api/ask' && req.method === 'POST') {
         const body = await readBody(req)
-        const r = addRequest({ ...body, workspace: activeWorkspace })
+        const r = addRequest({ ...body, hold: null, workspace: activeWorkspace })
         return sendJSON(res, { ok: true, listening: listening(), request: r, prompt: promptFor(r) })
       }
       if (url.pathname === '/api/library') return sendJSON(res, await library())

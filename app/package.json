@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "build": "node ../scripts/build-app.mjs"
+    "build": "node ../scripts/build-app.mjs",
+    "build:hosted": "vite build --mode remote",
+    "dev:hosted": "vite --mode remote --port 8790"
   },
   "dependencies": {
     "playwright-core": "1.65.0"
