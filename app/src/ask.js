@@ -1,7 +1,10 @@
 // Shared "Ask AI" state: the inbox, whether a session is listening, which agent it is, and sending a request.
 import { reactive } from 'vue'
 
-export const claude = reactive({ listening: false, heardAt: null, bridge: null, items: [], toast: '', failed: false, membership: 'member' })
+// premium: the Inbox and the Brain are open (always in the local app; in the hosted one, for a confirmed Premium member).
+// premiumKnown: the first answer came, so the page does not close a view before it knows.
+const HOSTED = import.meta.env.MODE === 'remote'
+export const claude = reactive({ listening: false, heardAt: null, bridge: null, items: [], toast: '', failed: false, membership: 'member', premium: !HOSTED, premiumKnown: !HOSTED })
 // The agent can take requests: it listens and, in the hosted app, its How I membership is confirmed (the local app has no such check).
 export const agentReady = () => claude.listening && claude.membership === 'member'
 
@@ -26,6 +29,7 @@ export async function refreshInbox() {
     claude.heardAt = r.heardAt || null
     claude.bridge = r.bridge || null
     claude.membership = r.membership || 'member' // only the hosted app checks it (remote/api.js)
+    claude.premium = r.premium !== false; claude.premiumKnown = true
     claude.items = r.items
     const last = r.items.find(i => i.status === 'done') // the list comes newest first
     claude.failed = !!(last && FAILURE.test(last.reply || ''))

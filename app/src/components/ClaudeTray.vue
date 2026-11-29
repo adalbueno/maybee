@@ -84,6 +84,8 @@ async function startLogin() {
   try { await fetch('/api/membership/login', { method: 'POST' }); await refreshInbox() } catch {}
   starting.value = false
 }
+// "I have Premium: connect your agent" on the Premium page opens this panel
+window.addEventListener('maybee:connect', () => { open.value = true })
 const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.round(m / 60) + ' h' }
 </script>
 

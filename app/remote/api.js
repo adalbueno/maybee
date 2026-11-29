@@ -84,6 +84,14 @@ async function switchWorkspace(name) {
 let verifying = null // { id, root, session, agent }
 
 function membershipState() { return decide(readMembership(BASE), listenerInfo(ROOT)) }
+// Premium for the parts that need it (the Inbox, the Brain): the agent listening now is a confirmed member's, or the last
+// check confirmed a member less than 7 days ago, so a member who opens Maybee without an agent keeps them.
+const PREMIUM_DAYS = 7
+function premiumNow() {
+  if (membershipState() === 'member') return true
+  const rec = readMembership(BASE)
+  return !!(rec && rec.result === 'member' && Date.now() - Date.parse(rec.checkedAt) < PREMIUM_DAYS * 86400000)
+}
 // What the page shows about it: none (no agent), checking, login (the owner has to log in to Skool in the window that
 // opened), member, denied, or failed (the check could not tell; the next request tries again).
 function membershipStatus() {
@@ -652,7 +660,7 @@ export async function handle(method, pathname, q, readBody) {
       const all = readInbox().filter(r => r.action !== REVEAL_ACTION) // the listener's own errands, not the agent's
       const items = q.path ? all.filter(r => r.path === String(q.path)).slice(-30) : all.slice(-20)
       const info = listenerInfo(ROOT) // which agent listens, from its heartbeat
-      return json({ listening: listening(), heardAt: lastHeard(), bridge: info.agent ? { agent: info.agent, sessionId: info.session || '' } : null, membership: membershipStatus(), items: items.reverse() })
+      return json({ listening: listening(), heardAt: lastHeard(), bridge: info.agent ? { agent: info.agent, sessionId: info.session || '' } : null, membership: membershipStatus(), premium: premiumNow(), items: items.reverse() })
     }
     // the owner pressed the button in the membership modal: the listener opens the Skool window now (scripts/listen.js)
     if (pathname === '/api/membership/login' && method === 'POST') {

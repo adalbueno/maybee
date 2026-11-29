@@ -102,7 +102,16 @@ async function onMaybee(cmd) {
 // A note can take the whole window for a while (a long read, a wide image); closing it brings the page back next time
 const maxed = ref(false)
 function closeViewer() { open.value = null; maxed.value = false; syncUrl() }
-function go(p) { p = fixPlace(p); place.value = p; try { localStorage.setItem('maybee.place', p) } catch {}; syncUrl() }
+// The Inbox and the Brain are Premium in the hosted app: without it, the Premium page instead (AgentGate, feature)
+const premiumGate = ref(null)
+const locked = p => (p === 'inbox' || p === 'brain') && claude.premiumKnown && !claude.premium
+function go(p) {
+  p = fixPlace(p)
+  if (locked(p)) { premiumGate.value = p; return }
+  place.value = p; try { localStorage.setItem('maybee.place', p) } catch {}; syncUrl()
+}
+// opened on the Inbox or the Brain (the address, the last place) before the page knew: back to the board, with the Premium page
+watch(() => [claude.premiumKnown, claude.premium], () => { if (locked(place.value)) { premiumGate.value = place.value; place.value = 'workspace'; syncUrl() } })
 // The Inbox shows what arrived for you (/api/ready); its unread count is the badge. "Every change" opens the old file feed.
 const unread = ref(0)
 const feedUnread = ref(0)
@@ -416,7 +425,7 @@ onBeforeUnmount(() => { es && es.close(); clearInterval(heartbeatTimer); window.
   <div class="shell" :class="{ 'with-viewer': open, 'max-viewer': open && maxed, onboarding: showOnboarding }" @click="workspaceMenuOpen = false">
     <AccessGate v-if="!accessReady || previewGate" :preview="previewGate" @verified="accessVerified" />
     <Onboarding v-if="showOnboarding" @done="onboardingDone" />
-    <AgentGate v-if="!showOnboarding" :onboarding-next="setupPendingNow" />
+    <AgentGate v-if="!showOnboarding" :onboarding-next="setupPendingNow" :feature="premiumGate" @close="premiumGate = null" />
     <header class="top">
       <div class="brand">
         <img class="mark" :class="{ spin: logoSpin }" :src="logo" alt="Maybee: home" title="Home: the Now column" @click="goHome" />
@@ -452,8 +461,8 @@ onBeforeUnmount(() => { es && es.close(); clearInterval(heartbeatTimer); window.
       </div>
       <nav class="places">
         <a class="place" :class="{ active: place === 'workspace' }" @click="go('workspace')">Workspace</a>
-        <a class="place" :class="{ active: place === 'inbox' }" @click="go('inbox')">Inbox<small v-if="unread" class="place-badge" :title="unread + (unread === 1 ? ' thing' : ' things') + ' ready for you'">{{ unread > 99 ? '99+' : unread }}</small></a>
-        <a class="place" :class="{ active: place === 'brain' }" @click="go('brain')">Brain</a>
+        <a class="place" :class="{ active: place === 'inbox' }" @click="go('inbox')">Inbox<small v-if="locked('inbox')" class="place-premium">Premium</small><small v-else-if="unread" class="place-badge" :title="unread + (unread === 1 ? ' thing' : ' things') + ' ready for you'">{{ unread > 99 ? '99+' : unread }}</small></a>
+        <a class="place" :class="{ active: place === 'brain' }" @click="go('brain')">Brain<small v-if="locked('brain')" class="place-premium">Premium</small></a>
       </nav>
       <div class="tools">
         <ClaudeTray :live="live" @open="openItem" />

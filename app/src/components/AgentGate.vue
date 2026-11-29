@@ -12,7 +12,11 @@ import { ref, computed, watch } from 'vue'
 import logo from '../assets/logo.png'
 import { claude, agentName, refreshInbox } from '../ask.js'
 
-const props = defineProps({ onboardingNext: Boolean }) // the first-run chat opens right after: it is the welcome then
+const props = defineProps({
+  onboardingNext: Boolean, // the first-run chat opens right after: it is the welcome then
+  feature: { type: String, default: null }, // 'inbox' or 'brain': someone without Premium opened it
+})
+const emit = defineEmits(['close'])
 const JOIN = 'https://www.skool.com/how-i-9301/about'
 const dismissed = ref(false)
 const welcome = ref(false)
@@ -29,6 +33,7 @@ watch(() => claude.listening, on => { if (!on) { welcome.value = false; dismisse
 const FORCED = FORCED_AT_LOAD
 const mode = computed(() => {
   if (FORCED) return FORCED
+  if (props.feature) return 'feature'
   if (!claude.listening) return null
   if (welcome.value) return 'welcome'
   if (['member', 'none'].includes(claude.membership)) return null
@@ -36,6 +41,16 @@ const mode = computed(() => {
 })
 const busy = computed(() => ['checking', 'login', 'switching'].includes(mode.value))
 
+// "I have Premium": with an agent connected, check now; without one, the connect panel (the agent is what checks)
+async function havePremium() {
+  if (claude.listening) return logIn()
+  emit('close')
+  window.dispatchEvent(new CustomEvent('maybee:connect'))
+}
+const FEATURE = {
+  inbox: { title: 'Your Inbox is Premium', text: 'The Inbox gathers what your agent made for you and what needs your OK, one line per card, like mail.' },
+  brain: { title: 'Your Brain is Premium', text: 'The Brain keeps everything your project knows, your audience, your voice, your decisions, and lets you browse it, search it and ask it.' },
+}
 async function logIn() {
   starting.value = true
   try { await fetch('/api/membership/login', { method: 'POST' }); await refreshInbox() } catch {}
@@ -55,7 +70,7 @@ const NOTICE = {
 
 <template>
   <div v-if="mode && !dismissed" class="onboarding-backdrop">
-    <section class="gate" :class="{ sales: mode === 'denied' }" role="dialog" aria-label="Your agent">
+    <section class="gate" :class="{ sales: mode === 'denied' || mode === 'feature' }" role="dialog" aria-label="Your agent">
       <div class="gate-glow" aria-hidden="true"></div>
       <img class="gate-bee" :class="{ busy }" :src="logo" alt="" />
 
@@ -96,6 +111,19 @@ const NOTICE = {
         <a class="gate-go" :href="JOIN" target="_blank" rel="noopener">Get Premium</a>
         <button class="gate-alt" :disabled="starting" @click="logIn">{{ starting ? 'Opening Skool…' : 'I have Premium: log in' }}</button>
         <button class="gate-later" @click="dismissed = true">Not now</button>
+      </template>
+
+      <template v-else-if="mode === 'feature'">
+        <span class="gate-eyebrow">Premium feature</span>
+        <h2>{{ (FEATURE[feature] || FEATURE.inbox).title }}</h2>
+        <p>{{ (FEATURE[feature] || FEATURE.inbox).text }} It comes with <b>Premium</b>, included with How I Premium and VIP, together with your agent:</p>
+        <ul class="gate-brings">
+          <li v-for="[title, text] in BRINGS" :key="title"><span>✓</span><div><b>{{ title }}</b><small>{{ text }}</small></div></li>
+        </ul>
+        <p class="gate-free">Your board stays free to use.</p>
+        <a class="gate-go" :href="JOIN" target="_blank" rel="noopener">Get Premium</a>
+        <button class="gate-alt" :disabled="starting" @click="havePremium">{{ claude.listening ? (starting ? 'Opening Skool…' : 'I have Premium: log in') : 'I have Premium: connect your agent' }}</button>
+        <button class="gate-later" @click="emit('close')">Not now</button>
       </template>
 
       <template v-else-if="mode === 'failed'">
