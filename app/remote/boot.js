@@ -31,11 +31,6 @@ const CSS = `
 .mc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .mc-head img { height: 44px; width: auto; }
 .mc-lead { margin: 0 0 16px; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
-.mc-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
-.mc-step { display: grid; gap: 4px; align-content: start; padding: 14px; border-radius: 18px; background: var(--card); animation: mc-in .4s ease both; }
-.mc-step span { font-size: 24px; line-height: 1; margin-bottom: 4px; }
-.mc-step b { font-size: 14px; letter-spacing: -.01em; }
-.mc-step p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
 .mc-option { display: flex; gap: 12px; align-items: flex-start; padding: 13px 15px; border-radius: 18px; border: 1px solid var(--line); cursor: pointer; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
 .mc-option input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--ink); flex: none; }
 .mc-option b { color: var(--ink); font-size: 14px; }
@@ -61,14 +56,19 @@ const CSS = `
 .mc-splash .mc-btn.plain:hover { color: #fff; }
 .mc-splash .mc-hint { position: relative; margin: 10px 0 0; font-size: 12.5px; color: #ffffff80; line-height: 1.45; animation: mc-in .5s ease .9s both; }
 .mc-splash .mc-why { color: #ff8a7a; }
+.mc-preview { display: block; place-items: initial; padding: 32px 24px 64px; }
+.mc-preview-title { margin: 0 auto 24px; max-width: 1200px; font-size: 22px; letter-spacing: -.02em; }
+.mc-preview figure { margin: 0 auto 36px; max-width: 1200px; }
+.mc-preview figcaption { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
+.mc-preview-stage { display: grid; place-items: center; padding: 40px 16px; border-radius: 24px; background: var(--card); }
 @keyframes mc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes mc-arrive { from { opacity: 0; transform: translate(-60px, 30px) rotate(-25deg) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes mc-hover { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
 @keyframes mc-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
 @keyframes mc-pulse { 0%, 100% { opacity: .7; transform: translate(-50%, -30%) scale(1); } 50% { opacity: 1; transform: translate(-50%, -30%) scale(1.1); } }
-@media (max-width: 640px) { #maybee-connect { padding: 12px; } .mc { padding: 24px 20px 20px; border-radius: 22px; } .mc-steps { grid-template-columns: 1fr; } .mc-splash { padding: 36px 20px 22px; } .mc-splash h1 { font-size: 30px; } .mc-bee { height: 84px; } }
+@media (max-width: 640px) { #maybee-connect { padding: 12px; } .mc { padding: 24px 20px 20px; border-radius: 22px; } .mc-splash { padding: 36px 20px 22px; } .mc-splash h1 { font-size: 30px; } .mc-bee { height: 84px; } }
 @media (max-height: 700px) { .mc-splash { padding-top: 26px; } .mc-bee { height: 70px; } .mc-splash h1 { margin-top: 10px; font-size: 30px; } .mc-splash .mc-tag { margin-bottom: 14px; font-size: 16px; } }
-@media (prefers-reduced-motion: reduce) { .mc, .mc-step, .mc-glow, .mc-bee, .mc-splash h1, .mc-splash .mc-tag, .mc-splash .mc-note, .mc-splash .mc-actions, .mc-splash .mc-hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mc, .mc-glow, .mc-bee, .mc-splash h1, .mc-splash .mc-tag, .mc-splash .mc-note, .mc-splash .mc-actions, .mc-splash .mc-hint { animation: none; } }
 `
 function screen(html) {
   let el = document.getElementById('maybee-connect')
@@ -98,12 +98,7 @@ const card = (title, body) => `<section class="mc" role="dialog" aria-label="May
 
 async function chooseFolder() {
   if (!window.showDirectoryPicker) {
-    screen(splash({
-      title: 'Maybee lives in Chrome',
-      tag: 'Open this page in Chrome or Edge on your computer.',
-      body: `<p class="mc-note">Maybee keeps your work in a folder on your computer, and only Chrome and Edge (and browsers built on them, like Brave) let a page work in a folder of yours.</p>
-        <div class="mc-actions">${button('copy', 'Copy the link')}</div><p id="why" class="mc-why"></p>`,
-    }))
+    screen(SCREENS.unsupported())
     document.getElementById('copy').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(location.origin); document.getElementById('copy').textContent = 'Copied. Paste it in Chrome' } catch { document.getElementById('why').textContent = location.origin }
     })
@@ -111,20 +106,7 @@ async function chooseFolder() {
   }
   const saved = await savedHandle()
   return new Promise(resolve => {
-    screen(saved
-      ? splash({
-        title: 'Welcome back.',
-        tag: `Your work is in <b>${esc(saved.name)}</b>.`,
-        body: `<div class="mc-actions">${button('reopen', `Open ${esc(saved.name)}`)}${button('pick', 'Choose another folder', 'plain')}</div><p id="why" class="mc-why"></p>`,
-      })
-      : splash({
-        title: 'Hi, I’m Maybee.',
-        tag: 'Your ideas, from a first thought<br />to finished work.',
-        body: `<p class="mc-note">Pick a folder on your computer for me. Your ideas and your work stay there as plain files: <b>nothing is uploaded</b>. An empty folder is perfect; I set myself up in it.</p>
-          <div class="mc-actions">${button('pick', 'Choose a folder')}</div>
-          <p class="mc-hint">Chrome asks if Maybee may see and edit that folder: say yes.<br />Already using Maybee? Pick the folder with <b>workspaces</b> inside.</p>
-          <p id="why" class="mc-why"></p>`,
-      }))
+    screen(saved ? SCREENS.back(saved.name) : SCREENS.first())
     const why = t => { document.getElementById('why').textContent = t }
     document.getElementById('reopen')?.addEventListener('click', async () => {
       try {
@@ -225,30 +207,63 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // An empty folder, or one without Maybee: offer to install it there. A folder with other files asks first.
 const hookOption = `<label class="mc-option">
   <input id="hook" type="checkbox" checked>
-  <span><b>Connect Claude Code by itself</b><br>Every Claude session you open in this folder starts listening to Maybee on its own. Adds <code>.claude/settings.json</code>, only if the folder has none.</span></label>`
-const INSTALL_STEPS = [
-  ['🗂️', 'Your first workspace', 'Your board, with a short tour of how Maybee works.'],
-  ['🐝', 'A line to your agent', 'Small scripts Claude Code or Codex use to hear the app.'],
-  ['📄', 'Its instructions', 'An AGENTS.md that tells your agent how to help.'],
-]
-const installSteps = `<div class="mc-steps">${INSTALL_STEPS.map(([icon, title, text], i) => `<div class="mc-step" style="animation-delay:${i * 120}ms"><span>${icon}</span><b>${title}</b><p>${text}</p></div>`).join('')}</div>`
+  <span><b>Connect Claude automatically</b><br>When you open Claude in this folder, it connects to Maybee by itself.</span></label>`
+// The screens, as HTML. The flow below shows them one at a time; ?preview shows them all (dev server only).
+const SCREENS = {
+  unsupported: () => splash({
+    title: 'Maybee lives in Chrome',
+    tag: 'Open this page in Chrome or Edge on your computer.',
+    body: `<p class="mc-note">Maybee keeps your work in a folder on your computer, and only Chrome and Edge let a website do that.</p>
+      <div class="mc-actions">${button('copy', 'Copy the link')}</div><p id="why" class="mc-why"></p>`,
+  }),
+  first: () => splash({
+    title: 'Hi, I’m Maybee.',
+    tag: 'Your ideas, from a first thought<br />to finished work.',
+    body: `<p class="mc-note">Pick a folder on your computer for me. Your ideas and your work stay there, with you: <b>nothing is uploaded</b>. A new, empty folder is perfect.</p>
+      <div class="mc-actions">${button('pick', 'Choose a folder')}</div>
+      <p class="mc-hint">Chrome will ask if Maybee can use that folder: say yes.<br />Already using Maybee? Pick the same folder as before.</p>
+      <p id="why" class="mc-why"></p>`,
+  }),
+  back: name => splash({
+    title: 'Welcome back.',
+    tag: `Your work is in <b>${esc(name)}</b>.`,
+    body: `<div class="mc-actions">${button('reopen', `Open ${esc(name)}`)}${button('pick', 'Choose another folder', 'plain')}</div><p id="why" class="mc-why"></p>`,
+  }),
+  opening: name => splash({ title: `Opening ${esc(name)}…`, tag: 'Getting your board ready.', busy: true }),
+  installEmpty: name => card(`Set up Maybee in ${esc(name)}`,
+    `<p class="mc-lead">The folder is empty, so I’ll make it my home: your board, with a short tour, and everything your assistant needs to help you.</p>${hookOption}
+     <div class="mc-actions">${button('install', 'Set up Maybee here')}${button('other', 'Choose another folder', 'plain')}</div>`),
+  installOther: name => card(`${esc(name)} already has files`,
+    `<p class="mc-lead">This folder already has your things in it. I can set up next to them, and <b>nothing of yours changes</b>. Or choose an empty folder to start fresh.</p>${hookOption}
+     <div class="mc-actions">${button('other', 'Choose another folder', 'dark')}${button('install', 'Set up Maybee here anyway', 'plain')}</div>`),
+  noBoard: () => card('There’s no board in this folder yet', `<p class="mc-lead">Choose another folder, or a new, empty one to start fresh.</p><div class="mc-actions">${button('other', 'Choose another folder')}</div>`),
+}
+
 function askInstall(name, kind) {
   return new Promise(resolve => {
-    screen(kind === 'empty'
-      ? card(`Set up Maybee in ${esc(name)}`,
-        `<p class="mc-lead">The folder is empty, so I’ll make it my home. Here’s what I’ll add:</p>${installSteps}${hookOption}
-         <div class="mc-actions">${button('install', 'Set up Maybee here')}${button('other', 'Choose another folder', 'plain')}</div>`)
-      : card(`${esc(name)} already has files`,
-        `<p class="mc-lead">It isn’t a Maybee folder yet. I can add my things next to yours, and <b>nothing that’s there now changes</b>. An AGENTS.md or CLAUDE.md you already have stays as it is.</p>${installSteps}${hookOption}
-         <div class="mc-actions">${button('other', 'Choose another folder', 'dark')}${button('install', 'Set up Maybee here anyway', 'plain')}</div>`))
+    screen(kind === 'empty' ? SCREENS.installEmpty(name) : SCREENS.installOther(name))
     document.getElementById('install').addEventListener('click', () => resolve({ claudeHook: document.getElementById('hook').checked }))
     document.getElementById('other').addEventListener('click', async () => { await forgetHandle(); location.reload() })
   })
 }
 
+// ?preview on the dev server: every screen on one page, to look at them side by side. Never in the published build.
+function preview() {
+  screen('')
+  const el = document.getElementById('maybee-connect')
+  el.classList.add('mc-preview')
+  const shots = [
+    ['1. First visit', SCREENS.first()], ['2. Coming back', SCREENS.back('My Maybee')], ['3. Opening the folder', SCREENS.opening('My Maybee')],
+    ['4. An empty folder', SCREENS.installEmpty('My Maybee')], ['5. A folder with other files', SCREENS.installOther('Documents')],
+    ['6. A Maybee folder with no board', SCREENS.noBoard()], ['7. A browser without folder access (Safari, Firefox)', SCREENS.unsupported()],
+  ]
+  el.innerHTML = `<h1 class="mc-preview-title">Maybee: the folder screens</h1>` + shots.map(([label, html]) => `<figure><figcaption>${label}</figcaption><div class="mc-preview-stage">${html}</div></figure>`).join('')
+}
+
 export async function boot() {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) { preview(); return new Promise(() => {}) }
   const handle = await chooseFolder()
-  screen(splash({ title: `Opening ${esc(handle.name)}…`, tag: 'I read your workspace once. After that I only look for what changed.', busy: true }))
+  screen(SCREENS.opening(handle.name))
   const t0 = performance.now()
   const vfs = await import('./vfs.js')
   await vfs.connect(handle)
@@ -267,7 +282,8 @@ export async function boot() {
   }
   const api = await import('./api.js')
   try { await api.start({ kind, name: handle.name }) } catch (e) {
-    screen(card('That folder has no workspace yet', `<p class="mc-lead">${esc(e.message)}</p><div class="mc-actions">${button('other', 'Choose another folder')}</div>`))
+    console.warn('[maybee] could not open the folder:', e.message)
+    screen(SCREENS.noBoard())
     document.getElementById('other').addEventListener('click', async () => { await forgetHandle(); location.reload() })
     return new Promise(() => {})
   }
