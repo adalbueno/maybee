@@ -18,6 +18,9 @@ function idb(mode, fn) {
 }
 const savedHandle = () => idb('readonly', s => s.get(KEY)).catch(() => null)
 const saveHandle = h => idb('readwrite', s => s.put(h, KEY)).catch(() => {})
+// the owner's name, for the welcome back (read from owner/preferences.md once the folder is open, kept in this browser)
+const savedOwner = () => idb('readonly', s => s.get('owner')).catch(() => null)
+const saveOwner = name => idb('readwrite', s => s.put(name, 'owner')).catch(() => {})
 
 // ---------- the connect screens ----------
 // They show before the Vue app mounts, in the onboarding's look (Onboarding.vue): a dark welcome with the bee arriving, and
@@ -61,6 +64,13 @@ const CSS = `
 .mc-preview figure { margin: 0 auto 36px; max-width: 1200px; }
 .mc-preview figcaption { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
 .mc-preview-stage { display: grid; place-items: center; padding: 40px 16px; border-radius: 24px; background: var(--card); }
+.mc-splash .mc-progress { position: relative; width: 160px; height: 4px; margin: 4px 0 6px; border-radius: 99px; background: #ffffff1f; }
+.mc-splash .mc-progress i { position: absolute; inset: 0; width: 0; border-radius: 99px; background: var(--accent); animation: mc-fill 2.5s cubic-bezier(.7, 0, .9, .4) forwards, mc-wait 3s cubic-bezier(.2, .6, .4, 1) 2.5s forwards; }
+/* starts slowly and speeds up to 80%; creeps on to 95%, slower and slower, while the folder is still loading; then the
+   page sends it to the end from wherever it is (boot) */
+@keyframes mc-fill { from { width: 0; } to { width: 80%; } }
+@keyframes mc-wait { from { width: 80%; } to { width: 95%; } }
+.mc-splash h1 .mc-hey { display: block; margin-bottom: 2px; font-size: 2rem; }
 @keyframes mc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes mc-arrive { from { opacity: 0; transform: translate(-60px, 30px) rotate(-25deg) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes mc-hover { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
@@ -96,6 +106,8 @@ const splash = ({ title, tag = '', body = '', busy = false }) => `<section class
 const card = (title, body) => `<section class="mc" role="dialog" aria-label="Maybee">
   <div class="mc-head"><img src="${logo}" alt="" /><h2>${title}</h2></div>${body}</section>`
 
+let welcomeShownAt = 0 // the welcome back that opens the folder by itself: it stays at least WELCOME_MS, while the folder loads
+const WELCOME_MS = 2500
 async function chooseFolder() {
   if (!window.showDirectoryPicker) {
     screen(SCREENS.unsupported())
@@ -105,8 +117,26 @@ async function chooseFolder() {
     return new Promise(() => {})
   }
   const saved = await savedHandle()
+  const owner = saved ? await savedOwner() : null
+  // Chrome keeps the permission when the owner chose "Allow on every visit": then the folder opens by itself after a short
+  // welcome, which still lets them pick another folder
+  let granted = false
+  if (saved) { try { granted = await saved.queryPermission({ mode: 'readwrite' }) === 'granted' } catch {} }
+  if (granted) {
+    // the folder starts opening behind the welcome at once (boot); choosing another one starts over with it
+    screen(SCREENS.backAuto(saved.name, owner))
+    document.getElementById('pick').addEventListener('click', async () => {
+      try {
+        const h = await window.showDirectoryPicker({ id: 'maybee-workspace', mode: 'readwrite' })
+        await saveHandle(h)
+        location.reload()
+      } catch {} // cancelled: the folder it had keeps opening
+    })
+    welcomeShownAt = performance.now()
+    return saved
+  }
   return new Promise(resolve => {
-    screen(saved ? SCREENS.back(saved.name) : SCREENS.first())
+    screen(saved ? SCREENS.back(saved.name, owner) : SCREENS.first())
     const why = t => { document.getElementById('why').textContent = t }
     document.getElementById('reopen')?.addEventListener('click', async () => {
       try {
@@ -224,10 +254,18 @@ const SCREENS = {
       <p class="mc-hint">Chrome will ask if Maybee can use that folder: say yes.<br />Already using Maybee? Pick the same folder as before.</p>
       <p id="why" class="mc-why"></p>`,
   }),
-  back: name => splash({
-    title: 'Welcome back.',
+  back: (name, owner) => splash({
+    title: owner ? `<span class="mc-hey">Hey, ${esc(owner)}!</span>Welcome back!` : 'Welcome back!',
     tag: `Your work is in <b>${esc(name)}</b>.`,
-    body: `<div class="mc-actions">${button('reopen', `Open ${esc(name)}`)}${button('pick', 'Choose another folder', 'plain')}</div><p id="why" class="mc-why"></p>`,
+    body: `<div class="mc-actions">${button('reopen', `Open ${esc(name)}`)}${button('pick', 'Choose another folder', 'plain')}</div>
+      <p class="mc-hint">Tip: when Chrome asks, choose <b>Allow on every visit</b>, and Maybee opens your folder by itself next time.</p>
+      <p id="why" class="mc-why"></p>`,
+  }),
+  backAuto: (name, owner) => splash({
+    title: owner ? `<span class="mc-hey">Hey, ${esc(owner)}!</span>Welcome back!` : 'Welcome back!',
+    tag: `Opening <b>${esc(name)}</b>…`,
+    busy: true,
+    body: `<div class="mc-progress" aria-hidden="true"><i></i></div><div class="mc-actions">${button('pick', 'Choose another folder', 'plain')}</div>`,
   }),
   opening: name => splash({ title: `Opening ${esc(name)}…`, tag: 'Getting your board ready.', busy: true }),
   installEmpty: name => card(`Set up Maybee in ${esc(name)}`,
@@ -253,7 +291,7 @@ function preview() {
   const el = document.getElementById('maybee-connect')
   el.classList.add('mc-preview')
   const shots = [
-    ['1. First visit', SCREENS.first()], ['2. Coming back', SCREENS.back('My Maybee')], ['3. Opening the folder', SCREENS.opening('My Maybee')],
+    ['1. First visit', SCREENS.first()], ['2. Coming back (Chrome asks again)', SCREENS.back('My Maybee', 'Adal')], ['2b. Coming back (allowed on every visit: opens by itself)', SCREENS.backAuto('My Maybee', 'Adal')], ['3. Opening the folder', SCREENS.opening('My Maybee')],
     ['4. An empty folder', SCREENS.installEmpty('My Maybee')], ['5. A folder with other files', SCREENS.installOther('Documents')],
     ['6. A Maybee folder with no board', SCREENS.noBoard()], ['7. A browser without folder access (Safari, Firefox)', SCREENS.unsupported()],
   ]
@@ -263,7 +301,7 @@ function preview() {
 export async function boot() {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) { preview(); return new Promise(() => {}) }
   const handle = await chooseFolder()
-  screen(SCREENS.opening(handle.name))
+  if (!welcomeShownAt) screen(SCREENS.opening(handle.name))
   const t0 = performance.now()
   const vfs = await import('./vfs.js')
   await vfs.connect(handle)
@@ -299,5 +337,26 @@ export async function boot() {
   const parts = location.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
   const named = parts.length > 1 ? parts[0] : null
   if (!named || !items.some(w => w.name === named)) history.replaceState(null, '', `/${active}/${parts.length > 1 ? parts[1] : parts[0] || 'workspace'}${location.search}`)
+  if (welcomeShownAt && document.querySelector('.mc-progress')) {
+    // the welcome stays long enough to be read, then its bar fills up and it goes
+    const left = WELCOME_MS - (performance.now() - welcomeShownAt)
+    if (left > 0) await new Promise(r => setTimeout(r, left))
+    // from wherever the bar is now, it speeds to the end
+    const bar = document.querySelector('.mc-progress i')
+    if (bar) {
+      const now = getComputedStyle(bar).width
+      bar.style.animation = 'none'
+      bar.style.width = now
+      bar.getBoundingClientRect()
+      bar.style.transition = 'width .35s cubic-bezier(.5, 0, .9, .5)'
+      bar.style.width = '100%'
+    }
+    await new Promise(r => setTimeout(r, 400))
+  }
   document.getElementById('maybee-connect')?.remove()
+  // remember the owner's name for the next welcome back (the first-run chat writes it: "Call the owner Adal.")
+  window.fetch('/api/source?path=' + encodeURIComponent('owner/preferences.md')).then(r => r.json()).then(n => {
+    const m = /Call the owner ([^.\n]{1,60})\./.exec((n && n.text) || '')
+    if (m) saveOwner(m[1].trim())
+  }).catch(() => {})
 }

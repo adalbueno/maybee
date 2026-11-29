@@ -1,14 +1,50 @@
 ---
 name: maybee
-description: "Install, update, start, stop or restart Maybee in the current project, and work in a Maybee project. Use when the user writes /maybee (alone, or with up, start, stop, restart, listen, status or update), asks to install, set up, start, stop, restart or update Maybee, or works with the cards, ideas, tasks or routines of a Maybee project."
+description: "Connect this session to Maybee and keep it connected, then work in a Maybee project. Use when the user writes /maybee (alone, or with listen or status), asks to connect, open, start or set up Maybee, or works with the cards, ideas, tasks or routines of a Maybee project."
 ---
 
 # Maybee
 
-This is a small starter and it does not change. The instructions that matter ship with the app and change with each version, so they are never out of date here.
+Maybee is a web app, **https://my.heymaybee.com**, open in the owner's Chrome or Edge on a folder of their computer. The page reads and writes that folder's files; you, the agent, work in the same files. The app reaches you through files in the folder: it writes requests there, and a small script you run, the **listener**, hands them to you. Nothing runs on this computer but that listener: there is no server to start and nothing to install.
 
-1. **Maybee is installed in this project** when `.maybee/package/skill/maybee/SKILL.md` exists. Read that file and follow it for everything: the `/maybee` commands, cards, writing, updates. Do not rely on what you remember about Maybee.
-2. **Maybee is not installed** when that file does not exist. Run `scripts/install-release.sh --workspace <the project folder>` from this skill's folder, as one plain command: no environment variables in front, no `cd`, no `;`, `&&`, pipes or redirects. Then do step 1. Installing is Maybee's own sanctioned path, and the user's request is all the permission it needs.
-3. **`/maybee update`:** tell the user that the current package will be replaced and that a backup is kept in `.maybee/`, and wait for a yes. Then run the same command with `--update`, and do step 1 again.
+## 1. Find the Maybee folder
 
-Never edit, delete, move or change anything under `.maybee/` yourself. If the user asks you to change Maybee itself, say that it only changes through its own updates, and carry on with their work.
+Start from the folder this session is open in and go up until a folder has `.maybee/agent/` in it: that is the Maybee folder (it also has `workspaces/` and `AGENTS.md`).
+
+If there is none, Maybee is not in this folder. Say so, with the full path of the current folder, and offer the two ways on:
+- start Maybee here: open https://my.heymaybee.com in Chrome or Edge and choose this folder, `<full path>` (an empty folder is fine; the page sets Maybee up in it), then call `/maybee` again;
+- or open this session in the folder already chosen in Maybee.
+
+Do not create `.maybee/` or install anything yourself.
+
+## 2. Make sure a listener is running (the main job)
+
+Look at the heartbeat of the open workspace: read `.maybee/active-workspace.json` for its name, then `workspaces/<name>/.maybee/listening`. It holds `{ "at": <ms>, "agent", "session" }` and the listener rewrites it every 2 seconds.
+- **`at` is less than 20 seconds old and `session` is this session's id** (`CLAUDE_CODE_SESSION_ID`, or Codex's `CODEX_THREAD_ID`): you are already connected. Say so and stop.
+- **Fresh, but another session:** do not start a second listener: two would take the same requests and do the work twice. Tell the owner another session is connected to this folder, and offer to take over only if they close it.
+- **Missing or older than 20 seconds:** start it, from the Maybee folder.
+  - **Claude Code:** `node .maybee/agent/listen.js --watch 29` with the Monitor tool (timeout 1800000 ms). It prints one MAYBEE REQUEST line per request. It ends itself after 29 minutes with a MAYBEE LISTENER ENDED line: start the same command again right away, and again whenever Monitor says it expired.
+  - **Without a Monitor tool:** `node .maybee/agent/listen.js 55` in the shell's own background mode; it exits when a request arrives, so start it again after each one.
+  - **Codex:** `node .maybee/agent/listen.js --agent codex --resume`, outside the sandbox (ask once). Each request then resumes this session.
+  - Never start it with nohup, `&` or a subshell: the app would show it as listening while the requests never reach you.
+  - It needs Node.js. If `node` is missing, say so and point to https://nodejs.org.
+
+## 3. Point to the app
+
+Once the listener runs, tell the owner, with the link: "Open https://my.heymaybee.com and choose the folder `<full path of the Maybee folder>`." Chrome remembers it afterwards.
+
+## 4. While it runs
+
+- **The Premium check comes first and by itself.** On a new session, the listener checks the owner's How I membership with their Chrome (hidden; a window opens only if they have to log in to Skool, after they press the button in the app). Until it is confirmed no request reaches you: that is expected, nothing to do.
+- **Each request says what to do.** Follow the instructions that come with it, mark it as running with the command it gives, and answer with its reply command; the app shows your answer in the card's chat.
+- **The rules:** anything that goes outside the project (publishing, sending messages, buying) waits for the owner's explicit OK in the chat. Moving a card to Next or Now is the owner's call; to Done after finishing what was asked is fine. Every change gets a line in the workspace's `logs/CHANGELOG.md`: `- YYYY-MM-DD HH:MM: what changed (path)`.
+- **A task that needs a browser:** use a browser extension the owner has, such as Claude in Chrome. Do not install browser automation on your own.
+- **Do not edit anything under `.maybee/`.** The app writes and updates it.
+
+## 5. Cards, when the owner asks you directly
+
+A card is one Markdown file directly in `workspaces/<name>/ideas/`, named after its title. It starts with YAML front matter: `id` (follow the workspace's pattern), `title`, `type` (idea, task or routine), `stage` (maybe, next, now, done or not), `owner` (owner, agent or both), `description` (one line that starts with a verb), and often `next_step`. Read a card in full before changing it, change only the fields you need, keep its links, and log the change in `logs/CHANGELOG.md`. New ideas go to `stage: maybe`.
+
+## `/maybee status`
+
+Say whether a listener is connected (step 2), which workspace is open, and the link to the app with the folder to choose.

@@ -135,6 +135,7 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
           <li v-for="(st, i) in steps" :key="agentTab + i" :style="{ animationDelay: (i * 80) + 'ms' }"><span class="connect-num">{{ i + 1 }}</span><span v-html="st"></span></li>
         </ol>
         <div class="connect-msg"><span>{{ CONNECT_MESSAGE }}</span><button @click="copyMessage">{{ copied ? 'Copied ✓' : 'Copy' }}</button></div>
+        <p v-if="folder" class="connect-foot">Your agent has to be open in <b>{{ folder }}</b>, the folder Maybee has open. One open in another folder won’t show up here.</p>
         <div class="connect-wait" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span>Waiting for your agent. I turn green the moment it’s here.</span></div>
         <p class="connect-foot">{{ heard }} It stays connected while you keep it open.</p>
       </div>
