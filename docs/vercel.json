@@ -1,0 +1,6 @@
+{
+  "buildCommand": "node ../scripts/skill-zip.mjs downloads/maybee-skill.zip",
+  "outputDirectory": ".",
+  "rewrites": [{ "source": "/skill", "destination": "/downloads/maybee-skill.zip" }],
+  "headers": [{ "source": "/downloads/maybee-skill.zip", "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"maybee-skill.zip\"" }, { "key": "Cache-Control", "value": "no-cache" }] }]
+}

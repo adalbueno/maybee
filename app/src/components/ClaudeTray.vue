@@ -64,9 +64,9 @@ const AGENTS = [{ id: 'claude', label: 'Claude' }, { id: 'codex', label: 'ChatGP
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const where = folder ? `the folder <b>${esc(folder)}</b>` : 'your Maybee folder'
 const steps = computed(() => ({
-  claude: ['Open the <b>Claude</b> desktop app and go to <b>Code</b>.', `Start a session in ${where}.`, 'Paste this message and send it:'],
+  claude: ['Open the <b>Claude</b> desktop app and go to <b>Code</b>.', `Start a session in ${where}. It connects to Maybee by itself.`],
   codex: ['Open <b>Codex</b> in the ChatGPT desktop app.', `Choose ${where} as the project.`, 'Paste this message and send it. If Codex asks for permission to keep it running, say yes:'],
-  terminal: [`Open a terminal in ${where} (right-click it → Open in Terminal).`, 'Run <code>claude</code> or <code>codex</code>.', 'Paste this message:'],
+  terminal: [`Open a terminal in ${where} (right-click it → Open in Terminal).`, 'Run <code>claude</code>: it connects by itself. With <code>codex</code>, paste this message:'],
 }[agentTab.value]))
 const copied = ref(false)
 async function copyMessage() {
@@ -134,7 +134,9 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
         <ol class="connect-steps">
           <li v-for="(st, i) in steps" :key="agentTab + i" :style="{ animationDelay: (i * 80) + 'ms' }"><span class="connect-num">{{ i + 1 }}</span><span v-html="st"></span></li>
         </ol>
-        <div class="connect-msg"><span>{{ CONNECT_MESSAGE }}</span><button @click="copyMessage">{{ copied ? 'Copied ✓' : 'Copy' }}</button></div>
+        <!-- Claude connects by itself (the folder's session hook); the message is for Codex, and a fallback for Claude -->
+        <div v-if="agentTab !== 'claude'" class="connect-msg"><span>{{ CONNECT_MESSAGE }}</span><button @click="copyMessage">{{ copied ? 'Copied ✓' : 'Copy' }}</button></div>
+        <p v-else class="connect-foot">Not connecting? Type <code>/maybee</code> in that session, or send: “{{ CONNECT_MESSAGE }}” <button class="connect-copy" @click="copyMessage">{{ copied ? 'Copied ✓' : 'Copy' }}</button></p>
         <p v-if="folder" class="connect-foot">Your agent has to be open in <b>{{ folder }}</b>, the folder Maybee has open. One open in another folder won’t show up here.</p>
         <div class="connect-wait" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span>Waiting for your agent. I turn green the moment it’s here.</span></div>
         <p class="connect-foot">{{ heard }} It stays connected while you keep it open.</p>

@@ -1199,3 +1199,5 @@ a { color: inherit; }
 .connected-btn:disabled { opacity: .7; }
 @keyframes connected-ping { 0% { box-shadow: 0 0 0 3px var(--card-hi), 0 0 0 3px color-mix(in srgb, var(--good) 50%, transparent); } 100% { box-shadow: 0 0 0 3px var(--card-hi), 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .connected img.sway, .connected.ok .connected-dot { animation: none; } }
+.connect-foot code { font-size: 11px; background: var(--card); padding: 1px 5px; border-radius: 6px; }
+.connect-copy { border: 0; background: transparent; padding: 0 2px; font: 700 11.5px var(--sans); color: var(--ink-2); text-decoration: underline; cursor: pointer; }
