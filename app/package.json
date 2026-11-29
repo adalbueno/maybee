@@ -1,7 +1,7 @@
 {
   "name": "maybee-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Maybee: see the project folder as a live feed (Vue 3 + plain JavaScript).",
   "type": "module",
   "scripts": {

@@ -1,9 +1,11 @@
 name: Build and publish release
 
+# The local app's package (0.x). From 1.0.0 Maybee is the hosted app at my.heymaybee.com, deployed by Vercel from main,
+# so a v1+ tag publishes no package and anyone on the local app stays on the last 0.x release.
 on:
   push:
     tags:
-      - 'v*.*.*'
+      - 'v0.*.*'
 
 permissions:
   contents: write
