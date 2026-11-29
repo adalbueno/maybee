@@ -15,6 +15,8 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 - **Simpler screens.** The folder screens and the connect panel use plain words, in the same look as the first-run chat.
   Claude connects by itself when you open it in your folder: no message to paste.
 - **The Maybee skill** for Claude and Codex: download it at [heymaybee.com/skill](https://heymaybee.com/skill).
+- **The board is free; the agent is Premium.** The connect panel says so up front, and [heymaybee.com](https://heymaybee.com)
+  now opens Maybee for free and shows what Premium adds.
 
 ## 1.0.0 (29 Nov 2026)
 

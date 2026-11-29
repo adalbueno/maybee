@@ -124,8 +124,10 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
         <div class="connect-hero">
           <div class="connect-glow" aria-hidden="true"></div>
           <img class="connect-bee" :src="logo" alt="" />
+          <span class="connect-premium">Premium</span>
           <h4>Let’s connect your agent</h4>
           <p>I do the work with your AI assistant, right on your computer{{ folder ? ', in ' : '.' }}<b v-if="folder">{{ folder }}</b>{{ folder ? '.' : '' }} Your requests wait here until it’s on.</p>
+          <p class="connect-premium-note">Working with your agent is part of Premium, included with How I Premium and VIP. Your board stays free. <a href="https://heymaybee.com/#premium" target="_blank" rel="noopener">What’s Premium?</a></p>
         </div>
         <p class="connect-label">Which assistant do you use?</p>
         <div class="connect-chips" role="tablist">

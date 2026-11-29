@@ -1201,3 +1201,8 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .connected img.sway, .connected.ok .connected-dot { animation: none; } }
 .connect-foot code { font-size: 11px; background: var(--card); padding: 1px 5px; border-radius: 6px; }
 .connect-copy { border: 0; background: transparent; padding: 0 2px; font: 700 11.5px var(--sans); color: var(--ink-2); text-decoration: underline; cursor: pointer; }
+.connect-premium { position: relative; margin-top: 10px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.connect-premium + h4 { margin-top: 4px; }
+.connect-hero .connect-premium-note { margin-top: 10px; font-size: 12px; color: #ffffff8c; }
+.connect-hero .connect-premium-note a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.connect-hero .connect-premium-note a:hover { text-decoration: underline; }
