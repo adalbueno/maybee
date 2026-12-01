@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { ROOT as BASE, onChange, fileBlob, mount, unmount, setHot } from './vfs.js'
+import { ROOT as BASE, onChange, fileBlob, mount, unmount, setHot, setPace } from './vfs.js'
 import { buildIndex, feed, numbers, library, search, readNote, resolveName, statFile, isHidden, allPaths, getIndex } from '../lib/project.js'
 import { board, backlog, setStage, deleteCard, logChange, createCard, placeCard, topOfColumn, restoreRanks, ranksOf, ORDER_NAMES } from '../lib/board.js'
 import { desktop, setFields, dayKey, withFiles, routinesOn, overviewState, resolveWaiting } from '../lib/desktop.js'
@@ -55,7 +55,7 @@ async function openWorkspace(name) {
   }
   if (previous !== ROOT && previous !== BASE) unmount(previous)
   const t = performance.now(), times = (globalThis.__maybeeTimes = globalThis.__maybeeTimes || {})
-  await mount(ROOT, true)
+  await mount(ROOT, true, { cache: true })
   times.readWorkspace = Math.round(performance.now() - t)
   setHot(['ideas', '.maybee/replies', '.maybee/requests'].map(d => path.join(ROOT, d)), ['STATE.md', 'logs/CHANGELOG.md', '.maybee/listening'].map(f => path.join(ROOT, f)))
   SEEN_FILE = path.join(ROOT, '.maybee', 'seen.json')
@@ -217,9 +217,9 @@ export const onWorkspaceChange = fn => relListeners.add(fn)
 export async function start({ kind, name }) {
   KIND = kind
   if (kind === 'project') {
-    await mount(WORKSPACES, false)
-    await mount(path.join(BASE, '.maybee'), false)
-    await mount(path.join(BASE, '.maybee', 'data'), false)
+    await mount(WORKSPACES, false, { cache: true })
+    await mount(path.join(BASE, '.maybee'), false, { cache: true })
+    await mount(path.join(BASE, '.maybee', 'data'), false, { cache: true })
     let saved = null
     try { saved = validName(JSON.parse(fs.readFileSync(ACTIVE_FILE, 'utf8')).name) } catch {}
     const names = workspaceList().map(w => w.name)
@@ -234,6 +234,8 @@ export async function start({ kind, name }) {
   setInterval(checkSoon, 2000)
   setInterval(() => { autoTick('timer').catch(() => {}) }, 5 * 60000)
   onChange(async abs => {
+    // the agent's requests, answers and heartbeat: the page asks for the inbox again at once
+    if (abs.some(p => p.includes('/.maybee/'))) window.dispatchEvent(new Event('maybee:inbox'))
     const paths = abs.filter(p => p.startsWith(ROOT + '/')).map(p => p.slice(ROOT.length + 1))
     for (const fn of relListeners) try { fn(paths) } catch {}
     const visible = paths.filter(p => !IGNORED.test(p))
@@ -666,6 +668,7 @@ export async function handle(method, pathname, q, readBody) {
       const all = readInbox().filter(r => r.action !== REVEAL_ACTION) // the listener's own errands, not the agent's
       const items = q.path ? all.filter(r => r.path === String(q.path)).slice(-30) : all.slice(-20)
       const info = listenerInfo(ROOT) // which agent listens, from its heartbeat
+      setPace(listening())
       return json({ listening: listening(), heardAt: lastHeard(), bridge: info.agent ? { agent: info.agent, sessionId: info.session || '' } : null, membership: membershipStatus(), premium: premiumNow(), items: items.reverse() })
     }
     // the owner pressed the button in the membership modal: the listener opens the Skool window now (scripts/listen.js)

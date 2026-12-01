@@ -57,10 +57,12 @@ function unlink(abs) { dirs.get(parent(abs))?.delete(base(abs)) }
 // ---------- loading ----------
 // The slowest files of a first read, to tell a slow disk or a synced folder (iCloud, Google Drive, Dropbox) apart.
 export const slow = {
-  list: [], dirs: 0, nudges: 0,
+  list: [], dirs: 0,
   note(p, ms, size) { this.list.push([p, Math.round(ms), size]); this.list.sort((a, b) => b[1] - a[1]); this.list.length = Math.min(this.list.length, 5) },
 }
-async function walk(handle, abs, recursive, seen) {
+// quiet: a first read (nothing "changed" then). checking: a copy from the browser is being checked against the disk; a file
+// that changed on disk since that copy wins over an edit made meanwhile (still held, not written yet).
+async function walk(handle, abs, recursive, seen, quiet = false, checking = false) {
   slow.dirs++
   addDir(abs)
   const tasks = []
@@ -70,7 +72,7 @@ async function walk(handle, abs, recursive, seen) {
     if (child.kind === 'directory') {
       if (SKIP.has(name) || volatile(p + '/')) continue
       addDir(p)
-      if (recursive) tasks.push(walk(child, p, true, seen))
+      if (recursive) tasks.push(walk(child, p, true, seen, quiet, checking))
       continue
     }
     seen?.add(p)
@@ -80,51 +82,129 @@ async function walk(handle, abs, recursive, seen) {
         const t0 = performance.now()
         const f = await child.getFile()
         if (known && (known.disk === f.lastModified && known.size === f.size)) return
-        if (pendingPaths.has(p)) return // our own write is on its way
+        if (pendingPaths.has(p)) {
+          if (!(checking && known)) return // our own write is on its way
+          dropPending(p) // changed on disk since the copy: the disk wins over the held edit
+        }
         const entry = { handle: child, mtime: f.lastModified, size: f.size, disk: f.lastModified }
         if (TEXT.test(p) && f.size < 5 * 1024 * 1024) entry.text = await f.text()
         slow.note(rel(p), performance.now() - t0, f.size)
         files.set(p, entry)
         linkFile(p)
-        if (known || announce) changed.add(p)
+        if (known || !quiet) changed.add(p)
       } catch {}
     })())
   }
   await Promise.all(tasks)
 }
 
-let announce = false // false while a place is first read: nothing "changed" then
 const changed = new Set()
 const mounts = new Map() // abs dir -> recursive?
 let hot = { dirs: [], files: [] }
+
+// ---------- a copy of each place in the browser (IndexedDB), to open at once ----------
+// A place opened with { cache: true } shows its last copy right away, then is checked against the disk in the background:
+// what changed there is announced like any change, and the page's own writes wait until the check is done, so an old copy
+// never overwrites a file the agent changed while Maybee was closed.
+const CACHE_DB = 'maybee-cache'
+const cached = new Set() // places kept in the browser
+const checks = new Set() // checks of a copy still running
+function cacheStore(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(CACHE_DB, 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('places')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('places', mode)
+      const req = fn(tx.objectStore('places'))
+      tx.oncomplete = () => { db.close(); resolve(req && req.result) }
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error) }
+    }
+  })
+}
+const cacheKey = (abs, recursive) => rootHandle.name + '|' + abs + (recursive ? '|all' : '|top')
+async function readCache(abs, recursive) {
+  try {
+    const c = await cacheStore('readonly', s => s.get(cacheKey(abs, recursive)))
+    if (!c || c.v !== 1 || c.recursive !== recursive || !(await c.root.isSameEntry(rootHandle))) return null
+    return c
+  } catch { return null }
+}
+function snapshot(abs, recursive) {
+  const inside = p => recursive ? p.startsWith(abs + '/') : parent(p) === abs
+  const list = [], folders = []
+  for (const [p, e] of files) if (inside(p) && e.handle && e.disk !== undefined && !volatile(p)) list.push([p, { handle: e.handle, mtime: e.disk, size: e.size, disk: e.disk, text: e.text }])
+  for (const [d, names] of dirs) if (d === abs || (recursive ? d.startsWith(abs + '/') : parent(d) === abs)) if (!volatile(d + '/')) folders.push([d, [...names]])
+  return { v: 1, root: rootHandle, recursive, files: list, dirs: folders, at: Date.now() }
+}
+let saveTimer = null
+function saveSoon() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(async () => {
+    if (checks.size || flushing) return saveSoon()
+    for (const abs of cached) if (mounts.has(abs)) {
+      try { const snap = snapshot(abs, mounts.get(abs)); await cacheStore('readwrite', s => s.put(snap, cacheKey(abs, snap.recursive))) } catch (e) { console.warn('[maybee remote] could not keep a copy of', abs, e) }
+    }
+  }, 3000)
+}
+// true while a copy is being checked against the disk (the page shows "Syncing with your folder…")
+export const checking = () => checks.size > 0
+export async function whenChecked() { while (checks.size) await Promise.allSettled([...checks]) }
 
 export async function connect(handle) {
   rootHandle = handle
   files.clear(); dirs.clear(); mounts.clear()
   addDir(ROOT)
-  await walk(handle, ROOT, false) // the top of the folder only, to tell a project from a single workspace
-  setInterval(() => scan(false), 1500)
-  setInterval(() => scan(true), 20000)
+  // the top of the folder only, to tell a project from a single workspace (from the copy, when there is one)
+  await mount(ROOT, false, { cache: true })
+  observing = await observe()
+  // Without the browser's change notices, the busy places are checked every 1.5 s while an agent is connected and every
+  // 6 s otherwise; everything every 20 s. With them, only a check every minute, in case a notice was missed. Never while
+  // the tab is hidden; at once when it comes back.
+  let tick = 0
+  setInterval(() => {
+    tick++
+    if (document.hidden) return
+    if (!observing && (fast || tick % 4 === 0)) scan(false)
+    if (tick % (observing ? 40 : 13) === 0) scan(true)
+  }, 1500)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scan(true) })
   return { kind: dirs.get(ROOT).has('workspaces') && dirs.has(ROOT + '/workspaces') ? 'project' : 'workspace', name: handle.name }
 }
+let fast = false
+// an agent is connected: its requests and answers come often
+export function setPace(agentConnected) { fast = !!agentConnected }
 
 // Reads a place into memory and keeps checking it. Recursive for a workspace; one level for the project's own folders.
-export async function mount(abs, recursive) {
+// cache: show the place's last copy at once and check it in the background (see above).
+export async function mount(abs, recursive, { cache = false } = {}) {
   abs = norm(abs)
-  if (mounts.has(abs) && (mounts.get(abs) || !recursive)) return
+  if (mounts.has(abs) && (mounts.get(abs) || !recursive)) { if (cache && !cached.has(abs)) { cached.add(abs); saveSoon() } return }
+  if (cache) {
+    cached.add(abs)
+    const c = await readCache(abs, recursive)
+    if (c) {
+      for (const [d, names] of c.dirs) { addDir(d); for (const n of names) dirs.get(d).add(n) }
+      for (const [p, e] of c.files) if (!files.has(p)) { files.set(p, e); linkFile(p) }
+      mounts.set(abs, recursive)
+      const check = (async () => {
+        const t = performance.now()
+        try { await syncPlace(abs, recursive, true) } catch (e) { console.warn('[maybee remote] could not check', abs, e) }
+        console.log(`[maybee remote] ${rel(abs) || 'folder'} checked against the disk in ${Math.round(performance.now() - t)} ms`)
+      })().finally(() => { checks.delete(check); emit(); if (!checks.size && queue.length && !flushing) flushing = flush().finally(() => { flushing = null }); saveSoon() })
+      checks.add(check)
+      return
+    }
+  }
   let h
   try { h = await dirHandle(abs) } catch { mounts.set(abs, recursive); return } // not there yet; it may be made later
-  const was = announce
-  announce = false
-  // On some Macs, Chrome holds the answers of a burst of file reads until the page touches the folder again (a first read
-  // waited for the 20-second rescan). A light touch every 300 ms while reading lets them through.
-  const nudge = setInterval(() => { slow.nudges++; rootHandle?.queryPermission?.({ mode: 'readwrite' }).catch(() => {}); h.getDirectoryHandle('.maybee').catch(() => {}) }, 300)
-  try { await walk(h, abs, recursive) } finally { clearInterval(nudge); announce = was }
+  await walk(h, abs, recursive, null, true)
   mounts.set(abs, recursive)
+  if (cache) saveSoon()
 }
 export function unmount(abs) { mounts.delete(norm(abs)) }
-// The busy places of the active workspace, checked every 1.5 s.
+// The busy places of the active workspace, checked often.
 export function setHot(dirsAbs, filesAbs) { hot = { dirs: dirsAbs.map(norm), files: filesAbs.map(norm) } }
 export const fileCount = () => files.size
 
@@ -135,26 +215,40 @@ async function dirHandle(abs, create = false) {
 }
 
 let scanning = false
+// Reads a place again: new and changed files, and files gone from disk (not ones we are still writing).
+async function syncPlace(abs, recursive, checkingCopy = false) {
+  let h
+  try { h = await dirHandle(abs) } catch (e) {
+    // a folder removed from disk: what was read from it goes too (only when the disk says it is not there)
+    if (e?.name === 'NotFoundError' && dirs.has(abs) && abs !== ROOT) {
+      for (const p of [...files.keys()]) if (p.startsWith(abs + '/') && !pendingPaths.has(p)) { files.delete(p); changed.add(p) }
+      for (const d of [...dirs.keys()]) if (d === abs || d.startsWith(abs + '/')) dirs.delete(d)
+      unlink(abs)
+    }
+    return
+  }
+  const seen = new Set()
+  await walk(h, abs, recursive, seen, false, checkingCopy)
+  for (const p of [...files.keys()]) {
+    const inside = recursive ? p.startsWith(abs + '/') : parent(p) === abs
+    if (!inside || seen.has(p) || pendingPaths.has(p) || volatile(p)) continue
+    if (recursive && [...SKIP].some(s => p.slice(abs.length).includes('/' + s + '/'))) continue
+    if (recursive && [...mounts.keys()].some(m => m !== abs && m.startsWith(abs + '/') && p.startsWith(m + '/'))) continue
+    files.delete(p); unlink(p); changed.add(p)
+  }
+}
+function emit() {
+  if (!changed.size) return
+  const paths = [...changed]; changed.clear()
+  for (const fn of listeners) try { fn(paths) } catch {}
+  if (cached.size) saveSoon()
+}
 async function scan(full) {
-  if (scanning || !rootHandle) return
+  if (scanning || !rootHandle || checks.size) return
   scanning = true
-  announce = true
   try {
     const targets = full ? [...mounts.entries()] : hot.dirs.map(d => [d, false])
-    for (const [abs, recursive] of targets) {
-      let h
-      try { h = await dirHandle(abs) } catch { continue }
-      const seen = new Set()
-      await walk(h, abs, recursive, seen)
-      // files gone from disk (not ones we are still writing)
-      for (const p of [...files.keys()]) {
-        const inside = recursive ? p.startsWith(abs + '/') : parent(p) === abs
-        if (!inside || seen.has(p) || pendingPaths.has(p) || volatile(p)) continue
-        if (recursive && [...SKIP].some(s => p.slice(abs.length).includes('/' + s + '/'))) continue
-        if (recursive && [...mounts.keys()].some(m => m !== abs && m.startsWith(abs + '/') && p.startsWith(m + '/'))) continue
-        files.delete(p); unlink(p); changed.add(p)
-      }
-    }
+    for (const [abs, recursive] of targets) await syncPlace(abs, recursive)
     if (!full) for (const abs of hot.files) {
       try {
         const h = await (await dirHandle(parent(abs))).getFileHandle(base(abs))
@@ -168,10 +262,50 @@ async function scan(full) {
       } catch {}
     }
   } finally { scanning = false }
-  if (changed.size) {
-    const paths = [...changed]; changed.clear()
-    for (const fn of listeners) try { fn(paths) } catch {}
-  }
+  emit()
+}
+
+// ---------- the browser's change notices (FileSystemObserver, where Chrome has it) ----------
+// The system tells the page when something in the folder changes, so the agent's answers show at once with no polling.
+let observing = false
+const dirty = new Map() // path -> what happened (appeared, disappeared, modified, moved)
+let dirtyTimer = null, missed = false
+async function observe() {
+  if (typeof FileSystemObserver !== 'function') return false
+  try {
+    const observer = new FileSystemObserver(records => {
+      for (const r of records) {
+        if (r.type === 'errored' || r.type === 'unknown') { missed = true; continue }
+        const parts = r.relativePathComponents || []
+        dirty.set(parts.length ? ROOT + '/' + parts.join('/') : ROOT, r.type)
+        if (r.relativePathMovedFrom?.length) dirty.set(ROOT + '/' + r.relativePathMovedFrom.join('/'), 'disappeared')
+      }
+      clearTimeout(dirtyTimer); dirtyTimer = setTimeout(applyNotices, 150)
+    })
+    await observer.observe(rootHandle, { recursive: true })
+    console.log('[maybee remote] the browser tells the page when the folder changes')
+    return true
+  } catch (e) { console.log('[maybee remote] no change notices here; checking the folder from time to time', e?.message || ''); return false }
+}
+const ignored = p => volatile(p) || /\.crswap$|\.tmp$/.test(p) || p.split('/').some(seg => SKIP.has(seg))
+const inMount = d => mounts.has(d) || [...mounts].some(([m, rec]) => rec && d.startsWith(m + '/'))
+async function applyNotices() {
+  if (scanning || checks.size) { clearTimeout(dirtyTimer); dirtyTimer = setTimeout(applyNotices, 400); return }
+  if (missed) { missed = false; dirty.clear(); return scan(true) }
+  const notices = [...dirty].filter(([p]) => !ignored(p)); dirty.clear()
+  const paths = notices.map(([p]) => p)
+  const inWorkspace = p => [...mounts].some(([m, rec]) => rec && p.startsWith(m + '/'))
+  // the folder of each changed path, one level: new, changed and removed files there
+  const folders = [...new Set(paths.map(parent))].filter(inMount)
+  if (!folders.length) return
+  scanning = true
+  try {
+    for (const d of folders) try { await syncPlace(d, false) } catch {}
+    // a folder that appeared (or moved) inside a workspace is read whole; one that went is dropped. A folder only "modified"
+    // needs nothing more: its files have their own notices.
+    for (const [p, type] of notices) if (type !== 'modified' && dirs.has(p) && inWorkspace(p)) try { await syncPlace(p, true) } catch {}
+  } finally { scanning = false }
+  emit()
 }
 export const rescan = () => scan(true)
 
@@ -203,7 +337,13 @@ async function writeOne(op) {
   const f = await h.getFile()
   entry.handle = h; entry.disk = f.lastModified; entry.size = f.size
 }
+// a held edit whose file changed on disk while a copy was checked: the disk wins
+function dropPending(p) {
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].path === p) queue.splice(i, 1)
+  pendingPaths.delete(p)
+}
 async function flush() {
+  await whenChecked() // nothing is written while an old copy may still be on screen
   while (queue.length) {
     if (queue[0].kind === 'write') {
       // a batch of writes to different files, up to the next non-write

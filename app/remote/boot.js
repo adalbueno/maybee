@@ -299,6 +299,9 @@ function preview() {
 }
 
 export async function boot() {
+  // dev only: ?slowdisk=3000 makes every file read wait that long, like the slow Mac (to try the copy and its check)
+  const slowdisk = import.meta.env.DEV && Number(new URLSearchParams(location.search).get('slowdisk'))
+  if (slowdisk) { const real = FileSystemFileHandle.prototype.getFile; FileSystemFileHandle.prototype.getFile = async function () { await new Promise(r => setTimeout(r, slowdisk)); return real.call(this) } }
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) { preview(); return new Promise(() => {}) }
   const handle = await chooseFolder()
   if (new URLSearchParams(location.search).has('diag')) { (await import('./diag.js')).diag(handle); return new Promise(() => {}) }
@@ -323,7 +326,7 @@ export async function boot() {
     kind = 'project'
   } else if (kind === 'project') {
     // a folder installed from here keeps its agent scripts as new as the page
-    await vfs.mount(vfs.ROOT + '/.maybee/agent', false)
+    await vfs.mount(vfs.ROOT + '/.maybee/agent', false, { cache: true })
     if (vfs.existsSync(vfs.ROOT + '/.maybee/agent')) setup.updateAgent(vfs.ROOT)
   }
   const api = await import('./api.js')
@@ -338,7 +341,15 @@ export async function boot() {
   console.log(`[maybee remote] ${handle.name} (${kind}): ${files} files read in ${ms} ms${installed ? `, installed (agent ${installed.agentVersion})` : ''}`)
   // where the time went, step by step (ms), to find what is slow on a given computer
   console.log('[maybee remote] timings', JSON.stringify(times))
-  console.log('[maybee remote] slowest files', JSON.stringify({ folders: vfs.slow.dirs, nudges: vfs.slow.nudges, slowest: vfs.slow.list }))
+  // opened from the copy kept in the browser: a small note while the folder itself is checked
+  if (vfs.checking()) {
+    const note = document.createElement('div')
+    note.textContent = 'Syncing with your folder…'
+    note.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:60;padding:7px 12px;border-radius:999px;background:#1c1b17;color:#f4f1e8;font:500 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:opacity .4s;pointer-events:none'
+    document.body.appendChild(note)
+    vfs.whenChecked().then(() => { note.style.opacity = '0'; setTimeout(() => note.remove(), 400) })
+  }
+  console.log('[maybee remote] slowest files', JSON.stringify({ folders: vfs.slow.dirs, slowest: vfs.slow.list }))
   window.__maybeeHosted = { name: handle.name, kind, files, loadMs: ms, installed, vfs, api }
   patchFetch(api)
   patchEventSource(api)

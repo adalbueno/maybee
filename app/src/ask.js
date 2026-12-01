@@ -35,7 +35,16 @@ export async function refreshInbox() {
     claude.failed = !!(last && FAILURE.test(last.reply || ''))
   } catch {}
 }
-setInterval(refreshInbox, 4000)
+// The local app asks every 4 s. The hosted one asks every 4 s while an agent is connected and every 15 s otherwise, never
+// while the tab is hidden, and at once when the agent's files change or the tab comes back (remote/api.js says so).
+if (HOSTED) {
+  let last = 0
+  const tick = () => { if (!document.hidden && Date.now() - last >= (claude.listening ? 4000 : 15000) - 100) { last = Date.now(); refreshInbox() } }
+  setInterval(tick, 1000)
+  const now = () => { if (!document.hidden) { last = Date.now(); refreshInbox() } }
+  window.addEventListener('maybee:inbox', now)
+  document.addEventListener('visibilitychange', now)
+} else setInterval(refreshInbox, 4000)
 refreshInbox()
 
 function say(m) { claude.toast = m; setTimeout(() => { if (claude.toast === m) claude.toast = '' }, 4200) }

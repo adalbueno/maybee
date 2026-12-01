@@ -22,6 +22,11 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 
 - **Faster to set up and to open.** Files are written several at a time, and the first workspace's pictures download
   together.
+- **Opens at once.** Maybee keeps a copy of your workspace in the browser and shows it right away, while it checks your
+  folder in the background ("Syncing with your folder…"). What your agent changed while Maybee was closed shows up by
+  itself, and wins over an edit made in those first seconds.
+- **Your agent's answers show at once,** where Chrome tells the page that a file changed; elsewhere Maybee checks less
+  often while no agent is connected, and not at all while its tab is hidden.
 
 ## 1.0.0 (29 Nov 2026)
 
