@@ -69,6 +69,7 @@ async function walk(handle, abs, recursive, seen, quiet = false, checking = fals
   for await (const [name, child] of handle.entries()) {
     if (name.endsWith('.crswap') || name.endsWith('.tmp')) continue // Chrome's own temporary file while saving; our renames
     const p = abs + '/' + name
+    if (p === CACHE_DIR) continue // the page's own copy of the folder (below): never read as part of the workspace
     if (child.kind === 'directory') {
       if (SKIP.has(name) || volatile(p + '/')) continue
       addDir(p)
@@ -81,7 +82,7 @@ async function walk(handle, abs, recursive, seen, quiet = false, checking = fals
       try {
         const t0 = performance.now()
         const f = await child.getFile()
-        if (known && (known.disk === f.lastModified && known.size === f.size)) return
+        if (known && (known.disk === f.lastModified && known.size === f.size)) { known.handle ||= child; return }
         if (pendingPaths.has(p)) {
           if (!(checking && known)) return // our own write is on its way
           dropPending(p) // changed on disk since the copy: the disk wins over the held edit
@@ -129,15 +130,86 @@ const cacheKey = (abs, recursive) => rootHandle.name + '|' + abs + (recursive ? 
 async function readCache(abs, recursive) {
   try {
     const c = await cacheStore('readonly', s => s.get(cacheKey(abs, recursive)))
-    if (!c || c.v !== 1 || c.recursive !== recursive || !(await c.root.isSameEntry(rootHandle))) return null
-    return c
-  } catch { return null }
+    if (c && c.v === 1 && c.recursive === recursive && await c.root.isSameEntry(rootHandle)) return c
+  } catch {}
+  // no copy in this browser (another browser or computer, or Chrome's data cleared): the folder's own copy
+  const own = await folderCopy()
+  const c = own && own.places && own.places[placeKey(abs, recursive)]
+  return c && c.recursive === recursive ? c : null
+}
+
+// ---------- the folder's own copy: .maybee/data/cache/ ----------
+// The same copy, kept in the folder by the page, so any browser opens the board by reading a few files instead of every
+// card. The Markdown files stay the truth: the copy is checked by each file's date and size, and only what changed is read.
+// It is split by how often things change, so a change rewrites only its part:
+//   board.json  the cards, the workspace's top files and the project's own folders
+//   brain.json  knowledge, people, decisions, outputs, logs: they change rarely
+//   inbox.json  the agent's requests and answers: they change while the agent works, and are small
+// The agent's heartbeat (.maybee/listening) is never kept: it changes every 2 s and is always read fresh.
+const CACHE_DIR = ROOT + '/.maybee/data/cache'
+const PARTS = ['board', 'brain', 'inbox']
+const BRAIN = new Set(['knowledge', 'people', 'decisions', 'outputs', 'logs'])
+const heartbeat = p => p.endsWith('/.maybee/listening')
+// a file's part; a folder's part when given with a trailing slash ('…/knowledge/')
+function partOf(p, placeAbs) {
+  if (/\/\.maybee\/(requests|replies)\//.test(p)) return 'inbox'
+  const inside = p.slice(placeAbs.length + 1).split('/')
+  return mounts.get(placeAbs) && inside.length > 1 && BRAIN.has(inside[0]) ? 'brain' : 'board'
+}
+const placeKey = (abs, recursive) => rel(abs) + (recursive ? '|all' : '|top')
+let copyLoad = null
+const copyWritten = {}
+function folderCopy() {
+  copyLoad ||= (async () => {
+    const t = performance.now()
+    let dir
+    try { dir = await dirHandle(CACHE_DIR) } catch { return null }
+    const read = async part => { try { return JSON.parse(await (await (await dir.getFileHandle(part + '.json')).getFile()).text()) } catch { return null } }
+    const [board, ...rest] = await Promise.all(PARTS.map(read))
+    if (!board || board.v !== 1) return null // the board's part holds the folders: without it, read the folder as usual
+    // paths are kept relative to the folder: they still fit if the folder was moved or opened elsewhere
+    const abs = p => ROOT + (p ? '/' + p : '')
+    const places = {}
+    for (const part of [board, ...rest]) {
+      if (!part || part.v !== 1) continue
+      for (const [key, c] of Object.entries(part.places || {})) {
+        const place = places[key] ||= { recursive: c.recursive, files: [], dirs: [] }
+        for (const [p, e] of c.files || []) place.files.push([abs(p), e])
+        for (const [d, names] of c.dirs || []) place.dirs.push([abs(d), names])
+      }
+    }
+    console.log(`[maybee remote] opened from the folder's copy (${Math.round(performance.now() - t)} ms)`)
+    return { places }
+  })()
+  return copyLoad
+}
+async function writeFolderCopy(snaps) {
+  const parts = Object.fromEntries(PARTS.map(p => [p, {}]))
+  for (const [abs, snap] of snaps) {
+    const key = placeKey(abs, snap.recursive)
+    for (const part of PARTS) parts[part][key] = { recursive: snap.recursive, files: [], dirs: [] }
+    // each folder's list of names goes with its part too (a new request changes the list of .maybee/requests)
+    for (const [d, names] of snap.dirs) parts[d === abs ? 'board' : partOf(d + '/', abs)][key].dirs.push([rel(d), names])
+    for (const [p, e] of snap.files) parts[partOf(p, abs)][key].files.push([rel(p), { mtime: e.mtime, size: e.size, disk: e.disk, ...(e.text !== undefined ? { text: e.text } : {}) }])
+  }
+  let dir = null
+  for (const part of PARTS) {
+    const json = JSON.stringify({ v: 1, note: 'Written by Maybee to open quickly. Do not edit: the Markdown files are the truth. This folder can be deleted.', places: parts[part] })
+    if (json === copyWritten[part]) continue // only the parts that changed are written
+    try {
+      dir ||= await dirHandle(CACHE_DIR, true)
+      const w = await (await dir.getFileHandle(part + '.json', { create: true })).createWritable()
+      await w.write(json)
+      await w.close()
+      copyWritten[part] = json
+    } catch (e) { console.warn('[maybee remote] could not keep the folder copy', part, e) }
+  }
 }
 function snapshot(abs, recursive) {
   const inside = p => recursive ? p.startsWith(abs + '/') : parent(p) === abs
   const list = [], folders = []
-  for (const [p, e] of files) if (inside(p) && e.handle && e.disk !== undefined && !volatile(p)) list.push([p, { handle: e.handle, mtime: e.disk, size: e.size, disk: e.disk, text: e.text }])
-  for (const [d, names] of dirs) if (d === abs || (recursive ? d.startsWith(abs + '/') : parent(d) === abs)) if (!volatile(d + '/')) folders.push([d, [...names]])
+  for (const [p, e] of files) if (inside(p) && e.disk !== undefined && !volatile(p) && !pendingPaths.has(p) && !heartbeat(p)) list.push([p, { ...(e.handle ? { handle: e.handle } : {}), mtime: e.disk, size: e.size, disk: e.disk, text: e.text }])
+  for (const [d, names] of dirs) if (d === abs || (recursive ? d.startsWith(abs + '/') : parent(d) === abs)) if (!volatile(d + '/') && d !== CACHE_DIR) folders.push([d, [...names].filter(n => d + '/' + n !== CACHE_DIR)])
   return { v: 1, root: rootHandle, recursive, files: list, dirs: folders, at: Date.now() }
 }
 let saveTimer = null
@@ -145,9 +217,13 @@ function saveSoon() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(async () => {
     if (checks.size || flushing) return saveSoon()
+    const snaps = []
     for (const abs of cached) if (mounts.has(abs)) {
-      try { const snap = snapshot(abs, mounts.get(abs)); await cacheStore('readwrite', s => s.put(snap, cacheKey(abs, snap.recursive))) } catch (e) { console.warn('[maybee remote] could not keep a copy of', abs, e) }
+      const snap = snapshot(abs, mounts.get(abs))
+      snaps.push([abs, snap])
+      try { await cacheStore('readwrite', s => s.put(snap, cacheKey(abs, snap.recursive))) } catch (e) { console.warn('[maybee remote] could not keep a copy of', abs, e) }
     }
+    if (snaps.length) await writeFolderCopy(snaps)
   }, 3000)
 }
 // true while a copy is being checked against the disk (the page shows "Syncing with your folder…")
@@ -243,7 +319,7 @@ function emit() {
   if (!changed.size) return
   const paths = [...changed]; changed.clear()
   for (const fn of listeners) try { fn(paths) } catch {}
-  if (cached.size) saveSoon()
+  if (cached.size && !paths.every(heartbeat)) saveSoon() // the agent's heartbeat alone changes nothing worth keeping
 }
 async function scan(full) {
   if (scanning || !rootHandle || checks.size) return
@@ -289,7 +365,7 @@ async function observe() {
     return true
   } catch (e) { console.log('[maybee remote] no change notices here; checking the folder from time to time', e?.message || ''); return false }
 }
-const ignored = p => volatile(p) || /\.crswap$|\.tmp$/.test(p) || p.split('/').some(seg => SKIP.has(seg))
+const ignored = p => p === CACHE_DIR || p.startsWith(CACHE_DIR + '/') || volatile(p) || /\.crswap$|\.tmp$/.test(p) || p.split('/').some(seg => SKIP.has(seg))
 const inMount = d => mounts.has(d) || [...mounts].some(([m, rec]) => rec && d.startsWith(m + '/'))
 async function applyNotices() {
   if (scanning || checks.size) { clearTimeout(dirtyTimer); dirtyTimer = setTimeout(applyNotices, 400); return }
@@ -441,7 +517,7 @@ export function unlinkSync(p) {
   files.delete(a); unlink(a)
   // a file made and removed before it reached the disk (a temporary file renamed at once) never goes there
   for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === 'write' && queue[i].path === a) queue.splice(i, 1)
-  if (e.handle || inflight === a || writing.has(a)) enqueue({ kind: 'remove', path: a })
+  if (e.handle || e.disk !== undefined || inflight === a || writing.has(a)) enqueue({ kind: 'remove', path: a })
   else if (!queue.some(q => q.path === a)) pendingPaths.delete(a)
 }
 export function rmSync(p, opts) {
@@ -482,8 +558,9 @@ export async function readBytes(p) {
   if (!e) throw err('ENOENT', 'open', p)
   if (e.bytes) return e.bytes
   if (e.text !== undefined) return new TextEncoder().encode(e.text)
-  return new Uint8Array(await (await e.handle.getFile()).arrayBuffer())
+  return new Uint8Array(await (await handleOf(a, e)).getFile().then(f => f.arrayBuffer()))
 }
+async function handleOf(a, e) { return e.handle ||= await (await dirHandle(parent(a))).getFileHandle(base(a)) }
 // Loads a file that was not read at connect into memory, so it can be renamed or copied (the Brain moving an image).
 export async function loadIntoMemory(p) {
   const a = norm(p)
@@ -495,6 +572,6 @@ export async function fileBlob(p) {
   const a = norm(p)
   const e = files.get(a)
   if (!e) throw err('ENOENT', 'open', p)
-  if (e.handle && !pendingPaths.has(a)) return e.handle.getFile()
+  if (!pendingPaths.has(a) && (e.handle || (e.text === undefined && !e.bytes))) return (await handleOf(a, e)).getFile()
   return new Blob([await readBytes(a)])
 }

@@ -25,6 +25,10 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 - **Opens at once.** Maybee keeps a copy of your workspace in the browser and shows it right away, while it checks your
   folder in the background ("Syncing with your folder…"). What your agent changed while Maybee was closed shows up by
   itself, and wins over an edit made in those first seconds.
+- **Opens from a few files, in any browser.** Maybee keeps a copy of your workspace in the folder itself, in
+  `.maybee/data/cache/` (the board, the Brain and the Inbox apart), so a browser that has never opened it reads three
+  files instead of every card. Your Markdown files stay the truth: only what changed since is read again. The folder can
+  be deleted any time; Maybee makes it again.
 - **A little game while a first opening takes long.** When Maybee needs more than a few seconds to read a folder for the
   first time, your bee flies over the board: catch the ideas and take them to Done, dodge the distractions. The board
   opens by itself if you never played; if you are playing, it says it is ready and opens when you choose.
