@@ -301,6 +301,7 @@ function preview() {
 export async function boot() {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('preview')) { preview(); return new Promise(() => {}) }
   const handle = await chooseFolder()
+  if (new URLSearchParams(location.search).has('diag')) { (await import('./diag.js')).diag(handle); return new Promise(() => {}) }
   if (!welcomeShownAt) screen(SCREENS.opening(handle.name))
   const t0 = performance.now()
   const times = (globalThis.__maybeeTimes = globalThis.__maybeeTimes || {})
