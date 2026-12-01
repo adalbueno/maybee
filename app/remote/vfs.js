@@ -194,7 +194,7 @@ export async function mount(abs, recursive, { cache = false } = {}) {
         const t = performance.now()
         try { await syncPlace(abs, recursive, true) } catch (e) { console.warn('[maybee remote] could not check', abs, e) }
         console.log(`[maybee remote] ${rel(abs) || 'folder'} checked against the disk in ${Math.round(performance.now() - t)} ms`)
-      })().finally(() => { checks.delete(check); emit(); if (!checks.size && queue.length && !flushing) flushing = flush().finally(() => { flushing = null }); saveSoon() })
+      })().finally(() => { checks.delete(check); emit(); if (!checks.size && queue.length && !flushing) flushing = flush().finally(() => { flushing = null; afterFlush() }); saveSoon() })
       checks.add(check)
       return
     }
@@ -322,7 +322,7 @@ function enqueue(op) {
   if (op.kind === 'write' && queue.some(q => q.kind === 'write' && q.path === op.path)) return // the queued one writes the newest text
   queue.push(op)
   if (op.path) pendingPaths.add(op.path)
-  if (!flushing) flushing = flush().finally(() => { flushing = null })
+  if (!flushing) flushing = flush().finally(() => { flushing = null; afterFlush() })
 }
 // Writes to different files go out several at a time: every write through the browser is a temporary file, a write and a
 // swap (and on macOS a check of the closed file), so one by one an install of a hundred files took tens of seconds.
@@ -374,6 +374,8 @@ async function flush() {
   }
 }
 export const settled = () => flushing || Promise.resolve()
+// after writing, the copy in the browser learns the new dates, so the next opening does not read those files again
+function afterFlush() { if (cached.size) saveSoon() }
 
 // ---------- the fs API lib/ uses ----------
 const mkStat = (abs, entry) => {
