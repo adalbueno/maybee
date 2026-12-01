@@ -108,12 +108,30 @@ const card = (title, body) => `<section class="mc" role="dialog" aria-label="May
 
 let welcomeShownAt = 0 // the welcome back that opens the folder by itself: it stays at least WELCOME_MS, while the folder loads
 const WELCOME_MS = 2500
+// Where folders cannot be opened (a phone, Safari, Firefox): on a phone, just the bee game, with how to open Maybee on a
+// computer; on a computer, the note, and the game a click away.
+async function playVisit() {
+  const { playWhileLoading } = await import('./game3.js')
+  playWhileLoading(screen(''), {
+    logo,
+    visit: {
+      status: matchMedia('(max-width: 560px)').matches ? 'Maybee opens on a computer' : 'Maybee opens on a computer, in Chrome or Edge',
+      note: isPhone() ? 'Here on the go, just the game 🐝' : 'For now, just the game 🐝',
+      caption: 'Maybee keeps your work in a folder on your computer, and only Chrome and Edge let a website do that. Meanwhile, fly a few ideas to Done.',
+      action: { label: 'Copy the link', onClick: async b => { try { await navigator.clipboard.writeText(location.origin); b.textContent = 'Copied ✓' } catch { b.textContent = location.host } } },
+    },
+  })
+}
+const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820
 async function chooseFolder() {
-  if (!window.showDirectoryPicker) {
+  const devPhone = import.meta.env.DEV && new URLSearchParams(location.search).has('phone') // dev: see the phone screen here
+  if (!window.showDirectoryPicker || devPhone) {
+    if (isPhone() || devPhone) { await playVisit(); return new Promise(() => {}) }
     screen(SCREENS.unsupported())
     document.getElementById('copy').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(location.origin); document.getElementById('copy').textContent = 'Copied. Paste it in Chrome' } catch { document.getElementById('why').textContent = location.origin }
     })
+    document.getElementById('play')?.addEventListener('click', () => playVisit())
     return new Promise(() => {})
   }
   const saved = await savedHandle()
@@ -244,7 +262,7 @@ const SCREENS = {
     title: 'Maybee lives in Chrome',
     tag: 'Open this page in Chrome or Edge on your computer.',
     body: `<p class="mc-note">Maybee keeps your work in a folder on your computer, and only Chrome and Edge let a website do that.</p>
-      <div class="mc-actions">${button('copy', 'Copy the link')}</div><p id="why" class="mc-why"></p>`,
+      <div class="mc-actions">${button('copy', 'Copy the link')}${button('play', 'Or play the bee game 🐝', 'plain')}</div><p id="why" class="mc-why"></p>`,
   }),
   first: () => splash({
     title: 'Hi, I’m Maybee.',
@@ -298,7 +316,29 @@ function preview() {
   el.innerHTML = `<h1 class="mc-preview-title">Maybee: the folder screens</h1>` + shots.map(([label, html]) => `<figure><figcaption>${label}</figcaption><div class="mc-preview-stage">${html}</div></figure>`).join('')
 }
 
+// The game for a slow first opening (remote/game3.js: the board in a window): it takes the place of the splash when opening takes more than 3 s,
+// and steps aside for any question (the install screens).
+let game = null, gameTimer = null
+function gameSoon(info) {
+  clearTimeout(gameTimer)
+  gameTimer = setTimeout(async () => {
+    const { playWhileLoading } = await import('./game3.js')
+    if (!gameTimer) return // a question came first
+    game = playWhileLoading(document.getElementById('maybee-connect') || screen(''), { logo, ...info })
+  }, 3000)
+}
+function noGame() { clearTimeout(gameTimer); gameTimer = null; game?.stop(); game = null }
+
 export async function boot() {
+  // dev only: ?game (the dark card) or ?game2 (drawn as the board) or ?game3 (the board in a window) plays for 25 s of a pretend opening, then shows what happens when the board is ready
+  const gameParam = ['game', 'game2', 'game3'].find(k => new URLSearchParams(location.search).has(k))
+  if (import.meta.env.DEV && gameParam) {
+    const { playWhileLoading } = gameParam === 'game3' ? await import('./game3.js') : gameParam === 'game2' ? await import('./game2.js') : await import('./game.js')
+    let n = 0
+    const g = playWhileLoading(screen(''), { logo, titles: () => [], progress: () => `${Math.min(n += 0.4, 999) | 0} files read` })
+    setTimeout(async () => { await g.ready(); g.stop(); screen(splash({ title: 'Board opened', tag: 'Reload to play again.' })) }, 25000)
+    return new Promise(() => {})
+  }
   // dev only: ?slowdisk=3000 makes every file read wait that long, like the slow Mac (to try the copy and its check)
   const slowdisk = import.meta.env.DEV && Number(new URLSearchParams(location.search).get('slowdisk'))
   if (slowdisk) { const real = FileSystemFileHandle.prototype.getFile; FileSystemFileHandle.prototype.getFile = async function () { await new Promise(r => setTimeout(r, slowdisk)); return real.call(this) } }
@@ -309,6 +349,7 @@ export async function boot() {
   const t0 = performance.now()
   const times = (globalThis.__maybeeTimes = globalThis.__maybeeTimes || {})
   const vfs = await import('./vfs.js')
+  gameSoon({ titles: () => vfs.slow.titles, progress: () => vfs.slow.files ? `${vfs.slow.files} files read` : 'Reading your folder' })
   let tStep = performance.now()
   await vfs.connect(handle)
   times.connect = Math.round(performance.now() - tStep)
@@ -316,7 +357,9 @@ export async function boot() {
   let kind = setup.folderKind(vfs.ROOT)
   let installed = null
   if (kind === 'empty' || kind === 'other') {
+    noGame()
     const choice = await askInstall(handle.name, kind)
+    gameSoon({ titles: () => vfs.slow.titles, progress: () => 'Setting up your folder' })
     tStep = performance.now()
     installed = await setup.install(vfs.ROOT, { ...choice, mount: vfs.mount })
     times.install = Math.round(performance.now() - tStep)
@@ -332,6 +375,7 @@ export async function boot() {
   const api = await import('./api.js')
   try { await api.start({ kind, name: handle.name }) } catch (e) {
     console.warn('[maybee] could not open the folder:', e.message)
+    noGame()
     screen(SCREENS.noBoard())
     document.getElementById('other').addEventListener('click', async () => { await forgetHandle(); location.reload() })
     return new Promise(() => {})
@@ -359,7 +403,9 @@ export async function boot() {
   const parts = location.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
   const named = parts.length > 1 ? parts[0] : null
   if (!named || !items.some(w => w.name === named)) history.replaceState(null, '', `/${active}/${parts.length > 1 ? parts[1] : parts[0] || 'workspace'}${location.search}`)
-  if (welcomeShownAt && document.querySelector('.mc-progress')) {
+  clearTimeout(gameTimer); gameTimer = null
+  if (game) { await game.ready(); noGame() } // someone playing chooses when to open the board
+  else if (welcomeShownAt && document.querySelector('.mc-progress')) {
     // the welcome stays long enough to be read, then its bar fills up and it goes
     const left = WELCOME_MS - (performance.now() - welcomeShownAt)
     if (left > 0) await new Promise(r => setTimeout(r, left))

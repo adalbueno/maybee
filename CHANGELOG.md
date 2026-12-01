@@ -25,6 +25,11 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 - **Opens at once.** Maybee keeps a copy of your workspace in the browser and shows it right away, while it checks your
   folder in the background ("Syncing with your folder…"). What your agent changed while Maybee was closed shows up by
   itself, and wins over an edit made in those first seconds.
+- **A little game while a first opening takes long.** When Maybee needs more than a few seconds to read a folder for the
+  first time, your bee flies over the board: catch the ideas and take them to Done, dodge the distractions. The board
+  opens by itself if you never played; if you are playing, it says it is ready and opens when you choose.
+- **On a phone, the game.** Maybee opens on a computer, in Chrome or Edge; on a phone the page is the game, with the link
+  to copy for later. Safari and Firefox on a computer offer it too.
 - **Your agent's answers show at once,** where Chrome tells the page that a file changed; elsewhere Maybee checks less
   often while no agent is connected, and not at all while its tab is hidden.
 

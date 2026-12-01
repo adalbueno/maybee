@@ -57,7 +57,7 @@ function unlink(abs) { dirs.get(parent(abs))?.delete(base(abs)) }
 // ---------- loading ----------
 // The slowest files of a first read, to tell a slow disk or a synced folder (iCloud, Google Drive, Dropbox) apart.
 export const slow = {
-  list: [], dirs: 0,
+  list: [], dirs: 0, files: 0, titles: [], // files read so far and the ideas' titles (for the game while a first opening is slow)
   note(p, ms, size) { this.list.push([p, Math.round(ms), size]); this.list.sort((a, b) => b[1] - a[1]); this.list.length = Math.min(this.list.length, 5) },
 }
 // quiet: a first read (nothing "changed" then). checking: a copy from the browser is being checked against the disk; a file
@@ -89,6 +89,8 @@ async function walk(handle, abs, recursive, seen, quiet = false, checking = fals
         const entry = { handle: child, mtime: f.lastModified, size: f.size, disk: f.lastModified }
         if (TEXT.test(p) && f.size < 5 * 1024 * 1024) entry.text = await f.text()
         slow.note(rel(p), performance.now() - t0, f.size)
+        slow.files++
+        if (entry.text && p.includes('/ideas/') && slow.titles.length < 200) { const m = /^title:\s*"?(.+?)"?\s*$/m.exec(entry.text); if (m) slow.titles.push(m[1]) }
         files.set(p, entry)
         linkFile(p)
         if (known || !quiet) changed.add(p)
