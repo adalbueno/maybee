@@ -369,11 +369,14 @@ export async function boot() {
     kind = 'project'
   } else if (kind === 'project') {
     // a folder installed from here keeps its agent scripts as new as the page
+    tStep = performance.now()
     await vfs.mount(vfs.ROOT + '/.maybee/agent', false, { cache: true })
     if (vfs.existsSync(vfs.ROOT + '/.maybee/agent')) setup.updateAgent(vfs.ROOT)
+    times.agent = Math.round(performance.now() - tStep)
   }
   const api = await import('./api.js')
-  try { await api.start({ kind, name: handle.name }) } catch (e) {
+  tStep = performance.now()
+  try { await api.start({ kind, name: handle.name }); times.start = Math.round(performance.now() - tStep) } catch (e) {
     console.warn('[maybee] could not open the folder:', e.message)
     noGame()
     screen(SCREENS.noBoard())

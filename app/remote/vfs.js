@@ -236,7 +236,10 @@ export async function connect(handle) {
   addDir(ROOT)
   // the top of the folder only, to tell a project from a single workspace (from the copy, when there is one)
   await mount(ROOT, false, { cache: true })
-  observing = await observe()
+  // the browser's change notices start in the background: on a Mac, setting them up on a big folder can take long, and
+  // the board does not wait for it (until then, the folder is checked from time to time)
+  const tObserve = performance.now()
+  observe().then(ok => { observing = ok; if (ok) console.log(`[maybee remote] change notices ready in ${Math.round(performance.now() - tObserve)} ms`) })
   // Without the browser's change notices, the busy places are checked every 1.5 s while an agent is connected and every
   // 6 s otherwise; everything every 20 s. With them, only a check every minute, in case a notice was missed. Never while
   // the tab is hidden; at once when it comes back.
@@ -361,7 +364,6 @@ async function observe() {
       clearTimeout(dirtyTimer); dirtyTimer = setTimeout(applyNotices, 150)
     })
     await observer.observe(rootHandle, { recursive: true })
-    console.log('[maybee remote] the browser tells the page when the folder changes')
     return true
   } catch (e) { console.log('[maybee remote] no change notices here; checking the folder from time to time', e?.message || ''); return false }
 }
