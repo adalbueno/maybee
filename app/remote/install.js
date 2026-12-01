@@ -23,13 +23,14 @@ async function seedDefault(target) {
     fs.mkdirSync(path.dirname(path.join(target, rel)), { recursive: true })
     fs.writeFileSync(path.join(target, rel), String(text))
   }
-  for (const [key, url] of Object.entries(DEFAULT_BINARY)) {
+  // the pictures download together, not one after another
+  await Promise.all(Object.entries(DEFAULT_BINARY).map(async ([key, url]) => {
     const rel = relOf(key, marker)
-    if (!rel || fs.existsSync(path.join(target, rel))) continue
+    if (!rel || fs.existsSync(path.join(target, rel))) return
     const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer())
     fs.mkdirSync(path.dirname(path.join(target, rel)), { recursive: true })
     fs.writeFileSync(path.join(target, rel), bytes)
-  }
+  }))
 }
 
 export function copyTemplate(target, title) {

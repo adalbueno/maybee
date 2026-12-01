@@ -20,6 +20,9 @@ under **Unreleased**; when a version is tagged, that section becomes the version
   connect panel says so up front, and [heymaybee.com](https://heymaybee.com) now opens Maybee for free, explains why it
   isn't a to-do list, and shows what Premium adds.
 
+- **Faster to set up and to open.** Files are written several at a time, and the first workspace's pictures download
+  together.
+
 ## 1.0.0 (29 Nov 2026)
 
 **Maybee moves to the browser:** [my.heymaybee.com](https://my.heymaybee.com). There is nothing to install.

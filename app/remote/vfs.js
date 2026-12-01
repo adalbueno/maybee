@@ -168,7 +168,8 @@ export const rescan = () => scan(true)
 const queue = []
 const pendingPaths = new Set()
 let flushing = null
-let inflight = null // the path being written right now
+let inflight = null // the path a folder or removal is working on right now
+const writing = new Set() // the files being written right now
 function enqueue(op) {
   if (op.path && volatile(op.path)) return
   if (op.kind === 'write' && queue.some(q => q.kind === 'write' && q.path === op.path)) return // the queued one writes the newest text
@@ -176,22 +177,38 @@ function enqueue(op) {
   if (op.path) pendingPaths.add(op.path)
   if (!flushing) flushing = flush().finally(() => { flushing = null })
 }
+// Writes to different files go out several at a time: every write through the browser is a temporary file, a write and a
+// swap (and on macOS a check of the closed file), so one by one an install of a hundred files took tens of seconds.
+// Anything that is not a plain write (a folder, a removal) waits for the writes before it, so the order still holds.
+const WRITE_AT_ONCE = 8
+async function writeOne(op) {
+  const entry = files.get(op.path)
+  if (!entry) return
+  const dir = await dirHandle(parent(op.path), true)
+  const h = await dir.getFileHandle(base(op.path), { create: true })
+  const w = await h.createWritable()
+  await w.write(entry.text !== undefined ? entry.text : entry.bytes)
+  await w.close()
+  const f = await h.getFile()
+  entry.handle = h; entry.disk = f.lastModified; entry.size = f.size
+}
 async function flush() {
   while (queue.length) {
+    if (queue[0].kind === 'write') {
+      // a batch of writes to different files, up to the next non-write
+      const batch = []
+      while (queue.length && queue[0].kind === 'write' && batch.length < WRITE_AT_ONCE && !batch.some(b => b.path === queue[0].path)) batch.push(queue.shift())
+      await Promise.all(batch.map(async op => {
+        writing.add(op.path)
+        try { await writeOne(op) } catch (e) { console.warn('[maybee remote] could not write', op, e) }
+        finally { writing.delete(op.path); if (!queue.some(q => q.path === op.path)) pendingPaths.delete(op.path) }
+      }))
+      continue
+    }
     const op = queue.shift()
     inflight = op.path
     try {
-      if (op.kind === 'write') {
-        const entry = files.get(op.path)
-        if (!entry) continue
-        const dir = await dirHandle(parent(op.path), true)
-        const h = await dir.getFileHandle(base(op.path), { create: true })
-        const w = await h.createWritable()
-        await w.write(entry.text !== undefined ? entry.text : entry.bytes)
-        await w.close()
-        const f = await h.getFile()
-        entry.handle = h; entry.disk = f.lastModified; entry.size = f.size
-      } else if (op.kind === 'mkdir') {
+      if (op.kind === 'mkdir') {
         await dirHandle(op.path, true)
       } else if (op.kind === 'remove') {
         const dir = await dirHandle(parent(op.path))
@@ -269,7 +286,7 @@ export function unlinkSync(p) {
   files.delete(a); unlink(a)
   // a file made and removed before it reached the disk (a temporary file renamed at once) never goes there
   for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === 'write' && queue[i].path === a) queue.splice(i, 1)
-  if (e.handle || inflight === a) enqueue({ kind: 'remove', path: a })
+  if (e.handle || inflight === a || writing.has(a)) enqueue({ kind: 'remove', path: a })
   else if (!queue.some(q => q.path === a)) pendingPaths.delete(a)
 }
 export function rmSync(p, opts) {

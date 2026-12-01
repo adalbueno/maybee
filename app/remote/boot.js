@@ -303,15 +303,22 @@ export async function boot() {
   const handle = await chooseFolder()
   if (!welcomeShownAt) screen(SCREENS.opening(handle.name))
   const t0 = performance.now()
+  const times = (globalThis.__maybeeTimes = globalThis.__maybeeTimes || {})
   const vfs = await import('./vfs.js')
+  let tStep = performance.now()
   await vfs.connect(handle)
+  times.connect = Math.round(performance.now() - tStep)
   const setup = await import('./install.js')
   let kind = setup.folderKind(vfs.ROOT)
   let installed = null
   if (kind === 'empty' || kind === 'other') {
     const choice = await askInstall(handle.name, kind)
+    tStep = performance.now()
     installed = await setup.install(vfs.ROOT, { ...choice, mount: vfs.mount })
+    times.install = Math.round(performance.now() - tStep)
+    tStep = performance.now()
     await vfs.settled()
+    times.installWrites = Math.round(performance.now() - tStep)
     kind = 'project'
   } else if (kind === 'project') {
     // a folder installed from here keeps its agent scripts as new as the page
@@ -328,6 +335,8 @@ export async function boot() {
   const files = vfs.fileCount()
   const ms = Math.round(performance.now() - t0)
   console.log(`[maybee remote] ${handle.name} (${kind}): ${files} files read in ${ms} ms${installed ? `, installed (agent ${installed.agentVersion})` : ''}`)
+  // where the time went, step by step (ms), to find what is slow on a given computer
+  console.log('[maybee remote] timings', JSON.stringify(times))
   window.__maybeeHosted = { name: handle.name, kind, files, loadMs: ms, installed, vfs, api }
   patchFetch(api)
   patchEventSource(api)
