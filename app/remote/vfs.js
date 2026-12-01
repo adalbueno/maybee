@@ -57,7 +57,7 @@ function unlink(abs) { dirs.get(parent(abs))?.delete(base(abs)) }
 // ---------- loading ----------
 // The slowest files of a first read, to tell a slow disk or a synced folder (iCloud, Google Drive, Dropbox) apart.
 export const slow = {
-  list: [], dirs: 0,
+  list: [], dirs: 0, nudges: 0,
   note(p, ms, size) { this.list.push([p, Math.round(ms), size]); this.list.sort((a, b) => b[1] - a[1]); this.list.length = Math.min(this.list.length, 5) },
 }
 async function walk(handle, abs, recursive, seen) {
@@ -117,7 +117,10 @@ export async function mount(abs, recursive) {
   try { h = await dirHandle(abs) } catch { mounts.set(abs, recursive); return } // not there yet; it may be made later
   const was = announce
   announce = false
-  try { await walk(h, abs, recursive) } finally { announce = was }
+  // On some Macs, Chrome holds the answers of a burst of file reads until the page touches the folder again (a first read
+  // waited for the 20-second rescan). A light touch every 300 ms while reading lets them through.
+  const nudge = setInterval(() => { slow.nudges++; rootHandle?.queryPermission?.({ mode: 'readwrite' }).catch(() => {}); h.getDirectoryHandle('.maybee').catch(() => {}) }, 300)
+  try { await walk(h, abs, recursive) } finally { clearInterval(nudge); announce = was }
   mounts.set(abs, recursive)
 }
 export function unmount(abs) { mounts.delete(norm(abs)) }
