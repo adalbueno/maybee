@@ -115,11 +115,37 @@ async function playVisit() {
   playWhileLoading(screen(''), {
     logo,
     visit: {
-      status: matchMedia('(max-width: 560px)').matches ? 'Maybee opens on a computer' : 'Maybee opens on a computer, in Chrome or Edge',
-      note: isPhone() ? 'Here on the go, just the game 🐝' : 'For now, just the game 🐝',
-      caption: 'Maybee keeps your work in a folder on your computer, and only Chrome and Edge let a website do that. Meanwhile, fly a few ideas to Done.',
+      title: 'Maybee opens on a computer',
+      text: isPhone() ? 'In Chrome or Edge, where it can keep your work in a folder. Here on the go, relax with a little game 🐝' : 'In Chrome or Edge, where it can keep your work in a folder. Meanwhile, relax with a little game 🐝',
+      status: 'Just the game, for now',
+      note: 'Copy the link to open Maybee on your computer',
       action: { label: 'Copy the link', onClick: async b => { try { await navigator.clipboard.writeText(location.origin); b.textContent = 'Copied ✓' } catch { b.textContent = location.host } } },
     },
+  })
+}
+// A break, any time: three clicks on the bee at the top of the board open the game over it, and Back to my board (or Esc)
+// closes it. The best score is the same as while waiting.
+function watchForBreak() {
+  let clicks = [], open = false
+  document.addEventListener('click', async e => {
+    if (open || !e.target.closest?.('img.mark')) return
+    const now = Date.now()
+    clicks = [...clicks.filter(t => now - t < 1200), now]
+    if (clicks.length < 3) return
+    clicks = []; open = true
+    const host = document.createElement('div')
+    host.id = 'maybee-break'
+    host.style.cssText = 'position:fixed;inset:0;z-index:99999'
+    document.body.appendChild(host)
+    const { playWhileLoading } = await import('./game3.js')
+    let game = null
+    const close = () => { game?.stop(); host.remove(); open = false; window.removeEventListener('keydown', esc) }
+    const esc = ev => { if (ev.key === 'Escape') close() }
+    window.addEventListener('keydown', esc)
+    game = playWhileLoading(host, {
+      logo,
+      visit: { title: 'Take a break 🐝', text: 'Fly a few ideas to Done, then back to work.', status: 'Break time', note: 'Esc, or the button, takes you back', action: { label: 'Back to my board', onClick: close } },
+    })
   })
 }
 const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820
@@ -425,6 +451,7 @@ export async function boot() {
     await new Promise(r => setTimeout(r, 400))
   }
   document.getElementById('maybee-connect')?.remove()
+  watchForBreak()
   // remember the owner's name for the next welcome back (the first-run chat writes it: "Call the owner Adal.")
   window.fetch('/api/source?path=' + encodeURIComponent('owner/preferences.md')).then(r => r.json()).then(n => {
     const m = /Call the owner ([^.\n]{1,60})\./.exec((n && n.text) || '')

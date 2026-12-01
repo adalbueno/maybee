@@ -32,6 +32,9 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 - **A little game while a first opening takes long.** When Maybee needs more than a few seconds to read a folder for the
   first time, your bee flies over the board: catch the ideas and take them to Done, dodge the distractions. The board
   opens by itself if you never played; if you are playing, it says it is ready and opens when you choose.
+- **The game, better and any time.** It fits smaller screens, says plainly what the wait is ("grab a coffee"), and has
+  streaks, a honey jar for focus mode, levels and your best score. Three clicks on the bee at the top of the board open
+  it for a break; Esc takes you back.
 - **On a phone, the game.** Maybee opens on a computer, in Chrome or Edge; on a phone the page is the game, with the link
   to copy for later. Safari and Firefox on a computer offer it too.
 - **Your agent's answers show at once,** where Chrome tells the page that a file changed; elsewhere Maybee checks less
