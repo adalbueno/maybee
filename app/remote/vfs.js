@@ -55,7 +55,13 @@ function linkFile(abs) { addDir(parent(abs)); dirs.get(parent(abs)).add(base(abs
 function unlink(abs) { dirs.get(parent(abs))?.delete(base(abs)) }
 
 // ---------- loading ----------
+// The slowest files of a first read, to tell a slow disk or a synced folder (iCloud, Google Drive, Dropbox) apart.
+export const slow = {
+  list: [], dirs: 0,
+  note(p, ms, size) { this.list.push([p, Math.round(ms), size]); this.list.sort((a, b) => b[1] - a[1]); this.list.length = Math.min(this.list.length, 5) },
+}
 async function walk(handle, abs, recursive, seen) {
+  slow.dirs++
   addDir(abs)
   const tasks = []
   for await (const [name, child] of handle.entries()) {
@@ -71,11 +77,13 @@ async function walk(handle, abs, recursive, seen) {
     const known = files.get(p)
     tasks.push((async () => {
       try {
+        const t0 = performance.now()
         const f = await child.getFile()
         if (known && (known.disk === f.lastModified && known.size === f.size)) return
         if (pendingPaths.has(p)) return // our own write is on its way
         const entry = { handle: child, mtime: f.lastModified, size: f.size, disk: f.lastModified }
         if (TEXT.test(p) && f.size < 5 * 1024 * 1024) entry.text = await f.text()
+        slow.note(rel(p), performance.now() - t0, f.size)
         files.set(p, entry)
         linkFile(p)
         if (known || announce) changed.add(p)

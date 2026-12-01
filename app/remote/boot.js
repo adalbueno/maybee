@@ -337,6 +337,7 @@ export async function boot() {
   console.log(`[maybee remote] ${handle.name} (${kind}): ${files} files read in ${ms} ms${installed ? `, installed (agent ${installed.agentVersion})` : ''}`)
   // where the time went, step by step (ms), to find what is slow on a given computer
   console.log('[maybee remote] timings', JSON.stringify(times))
+  console.log('[maybee remote] slowest files', JSON.stringify({ folders: vfs.slow.dirs, slowest: vfs.slow.list }))
   window.__maybeeHosted = { name: handle.name, kind, files, loadMs: ms, installed, vfs, api }
   patchFetch(api)
   patchEventSource(api)
