@@ -5,14 +5,14 @@ description: "Connect this session to Maybee and keep it connected, then work in
 
 # Maybee
 
-Maybee is a web app, **https://my.heymaybee.com**, open in the owner's Chrome or Edge on a folder of their computer. The page reads and writes that folder's files; you, the agent, work in the same files. The app reaches you through files in the folder: it writes requests there, and a small script you run, the **listener**, hands them to you. Nothing runs on this computer but that listener: there is no server to start and nothing to install.
+Maybee is a web app, **https://my.heymaybee.com**, open in the owner's browser (Chrome, Edge or another built on Chrome) on a folder of their computer. The page reads and writes that folder's files; you, the agent, work in the same files. The app reaches you through files in the folder: it writes requests there, and a small script you run, the **listener**, hands them to you. Nothing runs on this computer but that listener: there is no server to start and nothing to install.
 
 ## 1. Find the Maybee folder
 
 Start from the folder this session is open in and go up until a folder has `.maybee/agent/` in it: that is the Maybee folder (it also has `workspaces/` and `AGENTS.md`).
 
 If there is none, Maybee is not in this folder. Say so, with the full path of the current folder, and offer the two ways on:
-- start Maybee here: open https://my.heymaybee.com in Chrome or Edge and choose this folder, `<full path>` (an empty folder is fine; the page sets Maybee up in it), then call `/maybee` again;
+- start Maybee here: open https://my.heymaybee.com in Chrome, Edge or another browser built on Chrome and choose this folder, `<full path>` (an empty folder is fine; the page sets Maybee up in it), then call `/maybee` again;
 - or open this session in the folder already chosen in Maybee.
 
 Do not create `.maybee/` or install anything yourself.

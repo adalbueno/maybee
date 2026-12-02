@@ -54,6 +54,8 @@ const CSS = `
 .mc-splash .mc-tag { position: relative; margin: 0 0 22px; font-size: 18px; line-height: 1.45; color: #ffffffb3; animation: mc-in .5s ease .45s both; }
 .mc-splash .mc-note { position: relative; width: 100%; margin: 0 0 4px; padding: 14px 16px; border-radius: 18px; background: #ffffff12; color: #ffffffcc; font-size: 14px; line-height: 1.5; text-align: left; animation: mc-in .5s ease .6s both; }
 .mc-splash .mc-note b { color: #fff; }
+.mc-splash .mc-steps { margin: 0 0 4px; padding: 14px 16px 14px 34px; display: grid; gap: 6px; }
+.mc-splash .mc-steps b { word-break: break-all; }
 .mc-splash .mc-actions { position: relative; width: 100%; animation: mc-in .5s ease .75s both; }
 .mc-splash .mc-btn.plain { color: #ffffff99; }
 .mc-splash .mc-btn.plain:hover { color: #fff; }
@@ -116,7 +118,7 @@ async function playVisit() {
     logo,
     visit: {
       title: 'Maybee opens on a computer',
-      text: isPhone() ? 'In Chrome or Edge, where it can keep your work in a folder. Here on the go, relax with a little game 🐝' : 'In Chrome or Edge, where it can keep your work in a folder. Meanwhile, relax with a little game 🐝',
+      text: isPhone() ? 'In Chrome, Edge, Arc, Opera or Brave, where it can keep your work in a folder. Here on the go, relax with a little game 🐝' : 'In Chrome, Edge, Arc, Opera or Brave, where it can keep your work in a folder. Meanwhile, relax with a little game 🐝',
       status: 'Just the game, for now',
       note: 'Copy the link to open Maybee on your computer',
       action: { label: 'Copy the link', onClick: async b => { try { await navigator.clipboard.writeText(location.origin); b.textContent = 'Copied ✓' } catch { b.textContent = location.host } } },
@@ -151,11 +153,20 @@ function watchForBreak() {
 const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820
 async function chooseFolder() {
   const devPhone = import.meta.env.DEV && new URLSearchParams(location.search).has('phone') // dev: see the phone screen here
-  if (!window.showDirectoryPicker || devPhone) {
+  const devBrave = import.meta.env.DEV && new URLSearchParams(location.search).has('brave') // dev: see Brave's screen here
+  if (!window.showDirectoryPicker || devPhone || devBrave) {
     if (isPhone() || devPhone) { await playVisit(); return new Promise(() => {}) }
+    if (navigator.brave || (import.meta.env.DEV && new URLSearchParams(location.search).has('brave'))) {
+      screen(SCREENS.brave())
+      const flag = 'brave://flags/#file-system-access-api'
+      document.getElementById('copy-flag').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(flag); document.getElementById('copy-flag').textContent = 'Copied. Paste it in a new tab' } catch { document.getElementById('why').textContent = flag }
+      })
+      return new Promise(() => {})
+    }
     screen(SCREENS.unsupported())
     document.getElementById('copy').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(location.origin); document.getElementById('copy').textContent = 'Copied. Paste it in Chrome' } catch { document.getElementById('why').textContent = location.origin }
+      try { await navigator.clipboard.writeText(location.origin); document.getElementById('copy').textContent = 'Copied. Paste it in Chrome or Edge' } catch { document.getElementById('why').textContent = location.origin }
     })
     document.getElementById('play')?.addEventListener('click', () => playVisit())
     return new Promise(() => {})
@@ -284,10 +295,17 @@ const hookOption = `<label class="mc-option">
   <span><b>Connect Claude automatically</b><br>When you open Claude in this folder, it connects to Maybee by itself.</span></label>`
 // The screens, as HTML. The flow below shows them one at a time; ?preview shows them all (dev server only).
 const SCREENS = {
+  // Brave is built on Chrome but turns folder access off: one setting turns it on
+  brave: () => splash({
+    title: 'One setting in Brave',
+    tag: 'Brave turns off folder access for websites. Maybee needs it to work in your folder.',
+    body: `<ol class="mc-note mc-steps"><li>Open a new tab and paste <b>brave://flags/#file-system-access-api</b></li><li>Set <b>File System Access API</b> to <b>Enabled</b></li><li>Press <b>Relaunch</b>, then come back here</li></ol>
+      <div class="mc-actions">${button('copy-flag', 'Copy the address')}</div><p id="why" class="mc-why"></p>`,
+  }),
   unsupported: () => splash({
-    title: 'Maybee lives in Chrome',
-    tag: 'Open this page in Chrome or Edge on your computer.',
-    body: `<p class="mc-note">Maybee keeps your work in a folder on your computer, and only Chrome and Edge let a website do that.</p>
+    title: 'Maybee needs another browser',
+    tag: 'Open this page in Chrome, Edge, Arc, Opera or Brave on your computer.',
+    body: `<p class="mc-note">Maybee keeps your work in a folder on your computer, and only browsers built on Chrome let a website do that. Safari and Firefox don’t.</p>
       <div class="mc-actions">${button('copy', 'Copy the link')}${button('play', 'Or play the bee game 🐝', 'plain')}</div><p id="why" class="mc-why"></p>`,
   }),
   first: () => splash({
@@ -337,7 +355,7 @@ function preview() {
   const shots = [
     ['1. First visit', SCREENS.first()], ['2. Coming back (Chrome asks again)', SCREENS.back('My Maybee', 'Adal')], ['2b. Coming back (allowed on every visit: opens by itself)', SCREENS.backAuto('My Maybee', 'Adal')], ['3. Opening the folder', SCREENS.opening('My Maybee')],
     ['4. An empty folder', SCREENS.installEmpty('My Maybee')], ['5. A folder with other files', SCREENS.installOther('Documents')],
-    ['6. A Maybee folder with no board', SCREENS.noBoard()], ['7. A browser without folder access (Safari, Firefox)', SCREENS.unsupported()],
+    ['6. A Maybee folder with no board', SCREENS.noBoard()], ['7. A browser without folder access (Safari, Firefox)', SCREENS.unsupported()], ['8. Brave (folder access turned off)', SCREENS.brave()],
   ]
   el.innerHTML = `<h1 class="mc-preview-title">Maybee: the folder screens</h1>` + shots.map(([label, html]) => `<figure><figcaption>${label}</figcaption><div class="mc-preview-stage">${html}</div></figure>`).join('')
 }
