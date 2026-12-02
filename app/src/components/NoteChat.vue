@@ -31,6 +31,7 @@ const props = defineProps({
   floating: Boolean,
   linkFiles: Boolean,
   quick: { type: Boolean, default: true },
+  cardChat: Boolean,
   // openAt: a time stamp; each new one opens the conversation (the bee's list opens a card with its chat showing)
   openAt: { type: Number, default: 0 },
   // inline: sits in the page's flow instead of floating over it (the board's capture row)
@@ -41,7 +42,7 @@ const props = defineProps({
   // about: the note open beside this chat, sent with each request (the Inbox's chat uses it)
   about: { type: String, default: null },
 })
-const emit = defineEmits(['settled', 'open', 'typing'])
+const emit = defineEmits(['settled', 'open', 'typing', 'premium'])
 function onMsgClick(e) {
   const a = e.target.closest && e.target.closest('a[data-open]')
   if (a) { e.preventDefault(); emit('open', a.dataset.open) }
@@ -118,6 +119,14 @@ const shortName = p => String(p).split('/').pop()
 const replies = computed(() => items.value.filter(i => i.reply).length)
 const pending = computed(() => items.value.filter(i => i.status !== 'done').length)
 const unread = computed(() => !open.value && replies.value > seen.value)
+const needsAgent = computed(() => import.meta.env.MODE === 'remote' && props.cardChat && !claude.listening)
+const showConnectNotice = computed(() => needsAgent.value && items.value.some(i => i.status === 'pending'))
+const needsPremium = computed(() => claude.premiumKnown && !claude.premium)
+
+function showAgentOptions() {
+  if (needsPremium.value) emit('premium')
+  else window.dispatchEvent(new CustomEvent('maybee:connect'))
+}
 
 async function load() {
   try {
@@ -135,6 +144,7 @@ async function load() {
   } catch {}
 }
 const scrollEnd = () => nextTick(() => box.value?.scrollTo({ top: box.value.scrollHeight }))
+watch(showConnectNotice, show => { if (show && open.value) scrollEnd() })
 onMounted(() => { if (props.submit) return; load(); timer = setInterval(load, 3000) })
 onBeforeUnmount(() => clearInterval(timer))
 watch(() => props.openAt, n => { if (n && !props.submit) load().then(() => toggle(true)) }, { immediate: true })
@@ -198,7 +208,7 @@ function onDockKey(e) {
       <div v-if="open" class="panel">
         <header>
           <b>{{ heading }}</b>
-          <span class="live" :class="{ on: claude.listening }"><i></i>{{ claude.listening ? (agentLabel(claude.bridge) ? agentLabel(claude.bridge) + ' is listening' : 'A session is listening') : 'No session is listening: open your assistant and write "listen to Maybee"' }}</span>
+          <span class="live" :class="{ on: claude.listening }"><i></i>{{ claude.listening ? (agentLabel(claude.bridge) ? agentLabel(claude.bridge) + ' is listening' : 'A session is listening') : needsAgent ? 'No agent connected' : 'No session is listening: open your assistant and write "listen to Maybee"' }}</span>
           <button class="close" title="Hide (Esc)" @click="toggle(false)">⌄</button>
         </header>
         <div ref="box" class="msgs" @click="onMsgClick">
@@ -206,8 +216,12 @@ function onDockKey(e) {
           <template v-for="i in items" :key="i.id">
             <div class="you"><p v-if="label(i)">{{ label(i) }}</p><div v-if="i.files && i.files.length" class="atts"><a v-for="f in i.files" :key="f" href="#" class="att" :data-open="f" :title="f"><FileKind :kind="kindOf(f)" />{{ shortName(f) }}</a></div><small>{{ clock(i.at) }}</small></div>
             <div v-if="i.reply" class="ai"><div class="md" v-html="html(i.reply)"></div><div v-if="i.outputs && i.outputs.length" class="outs"><a v-for="o in i.outputs" :key="o.path" href="#" class="out" :data-open="o.path" :title="o.path">{{ o.title }}</a></div><small>Maybee</small></div>
-            <div v-else-if="state(i)" class="ai pending"><p>{{ state(i) }}</p></div>
+            <div v-else-if="!(showConnectNotice && i.status === 'pending') && state(i)" class="ai pending"><p>{{ state(i) }}</p></div>
           </template>
+          <div v-if="showConnectNotice" class="ai agent-notice">
+            <p role="status">Your message is saved. Replies in this chat require a connected agent, included with How I Premium and VIP.</p>
+            <button type="button" @click="showAgentOptions">{{ needsPremium ? 'See Premium options' : 'Connect your agent' }}</button>
+          </div>
         </div>
       </div>
       <div v-if="files.length" class="tray">
@@ -287,6 +301,7 @@ header b { flex: 1; }
 .md :deep(a) { color: inherit; text-decoration: underline; }
 .md :deep(a.filelink) { font-size: 12.5px; padding: 1px 6px; border-radius: 5px; background: var(--accent); text-decoration: none; font-weight: 600; }
 .ai.pending p { color: var(--ink-3); font-style: italic; }
+.agent-notice button { margin-top: 8px; padding: 5px 10px; border-radius: 99px; background: var(--accent); color: var(--ink); font-size: 12px; font-weight: 700; }
 .compose { display: flex; gap: 8px; align-items: flex-end; padding: 8px 8px 8px 10px; }
 .compose textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compose textarea { flex: 1; border: 0; background: transparent; padding: 8px 4px; font: 500 14px/1.5 var(--sans); resize: none; outline: none; max-height: 120px; color: var(--ink); }

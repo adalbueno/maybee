@@ -6,7 +6,7 @@ import LiveEditor from './LiveEditor.vue'
 import { humanize, when } from '../humanize.js'
 import { ref, watch, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 const props = defineProps({ maxed: Boolean, target: Object, freshAt: Number, fresh: Object })
-const emit = defineEmits(['close', 'open', 'tab', 'maybee', 'maximize'])
+const emit = defineEmits(['close', 'open', 'tab', 'maybee', 'maximize', 'premium'])
 
 const note = ref(null)
 // a note always opens on Content (Adal, 8/11), unless the link asks for a tab (D254)
@@ -484,6 +484,6 @@ const updated = computed(() => note.value && note.value.mtime
         </template>
       </template>
     </div>
-    <NoteChat v-if="note && !note.error && note.ext === '.md' && (!editing || inline)" :key="'chat:' + note.path" :path="note.path" :title="note.title" :open-at="target.chat || 0" :stage="isIdeaNote && note.frontmatter.type !== 'routine' ? String(note.frontmatter.stage || 'maybe') : ''" @settled="load(true)" @open="p => emit('open', { path: p })" />
+    <NoteChat v-if="note && !note.error && note.ext === '.md' && (!editing || inline)" :key="'chat:' + note.path" :path="note.path" :title="note.title" :open-at="target.chat || 0" :stage="isIdeaNote && note.frontmatter.type !== 'routine' ? String(note.frontmatter.stage || 'maybe') : ''" :card-chat="!!isIdeaNote" @premium="emit('premium')" @settled="load(true)" @open="p => emit('open', { path: p })" />
   </aside>
 </template>

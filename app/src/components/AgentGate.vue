@@ -14,7 +14,7 @@ import { claude, agentName, refreshInbox } from '../ask.js'
 
 const props = defineProps({
   onboardingNext: Boolean, // the first-run chat opens right after: it is the welcome then
-  feature: { type: String, default: null }, // 'inbox' or 'brain': someone without Premium opened it
+  feature: { type: String, default: null }, // 'inbox', 'brain' or 'chat'
 })
 const emit = defineEmits(['close'])
 const JOIN = 'https://www.skool.com/how-i-9301/about'
@@ -50,6 +50,7 @@ async function havePremium() {
 const FEATURE = {
   inbox: { title: 'Your Inbox is Premium', text: 'The Inbox gathers what your agent made for you and what needs your OK, one line per card, like mail.' },
   brain: { title: 'Your Brain is Premium', text: 'The Brain keeps everything your project knows, your audience, your voice, your decisions, and lets you browse it, search it and ask it.' },
+  chat: { title: 'Card chat is Premium', text: 'Chat with your agent from any card to ask questions, explore an idea or work on the next step.' },
 }
 async function logIn() {
   starting.value = true

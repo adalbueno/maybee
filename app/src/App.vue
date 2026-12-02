@@ -102,7 +102,7 @@ async function onMaybee(cmd) {
 // A note can take the whole window for a while (a long read, a wide image); closing it brings the page back next time
 const maxed = ref(false)
 function closeViewer() { open.value = null; maxed.value = false; syncUrl() }
-// The Inbox and the Brain are Premium in the hosted app: without it, the Premium page instead (AgentGate, feature)
+// The hosted app uses this gate for the Inbox, Brain and card chat.
 const premiumGate = ref(null)
 const locked = p => (p === 'inbox' || p === 'brain') && claude.premiumKnown && !claude.premium
 function go(p) {
@@ -485,7 +485,7 @@ onBeforeUnmount(() => { es && es.close(); clearInterval(heartbeatTimer); window.
         <ReadyFeed :data="readyData" :active-path="open && open.path" @open="openItem" @seen="readySeen" @all-seen="readyAllSeen" />
       </main>
 
-      <Viewer v-if="open" :maxed="maxed" @maximize="maxed = !maxed" :target="open" :fresh-at="lastChange" :fresh="fresh" @close="closeViewer" @open="openItem" @tab="onTab" @maybee="onMaybee" />
+      <Viewer v-if="open" :maxed="maxed" @maximize="maxed = !maxed" :target="open" :fresh-at="lastChange" :fresh="fresh" @close="closeViewer" @open="openItem" @tab="onTab" @maybee="onMaybee" @premium="premiumGate = 'chat'" />
     </div>
     <div v-if="claude.toast" class="toast">{{ claude.toast }}</div>
     <div v-if="notice.text" class="toast notice" :class="notice.kind" role="status" @click="notice.text = ''">{{ notice.text }}</div>
