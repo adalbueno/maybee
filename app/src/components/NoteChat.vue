@@ -19,7 +19,12 @@ const defaultCode = md.renderer.rules.code_inline
 md.renderer.rules.code_inline = (t, i, o, env, self) => {
   const name = t[i].content.trim()
   if (!env.linkFiles || !FILE_NAME.test(name)) return defaultCode(t, i, o, env, self)
-  return `<a class="filelink" href="#" data-open="${md.utils.escapeHtml(name)}">${md.utils.escapeHtml(name)}</a>`
+  // shown as its title and folder, not as a path: `outputs/Hosted Maybee test plan.md` reads "Outputs · Hosted Maybee test plan"
+  const parts = name.split('/')
+  const title = parts.pop().replace(/\.md$/, '')
+  const folder = parts.length ? parts[parts.length - 1].replace(/^./, c => c.toUpperCase()) : ''
+  const esc = md.utils.escapeHtml
+  return `<a class="filelink" href="#" title="${esc(name)}" data-open="${esc(name)}">${folder ? `<small>${esc(folder)}</small>` : ''}${esc(title)}</a>`
 }
 const html = text => md.render(text || '', { linkFiles: props.linkFiles })
 const props = defineProps({
@@ -203,7 +208,7 @@ function onDockKey(e) {
 </script>
 
 <template>
-  <div class="nchat-dock" :class="{ floating, inline }" @click.stop @keydown="onDockKey">
+  <div class="nchat-dock" :class="{ floating, inline, wide: inline && linkFiles }" @click.stop @keydown="onDockKey">
     <section class="nchat" :class="{ open, over: dragOver }" @dragover="onDragOver" @dragleave.self="dragOver = false" @drop="onDropFiles">
       <div v-if="open" class="panel">
         <header>
@@ -299,7 +304,13 @@ header b { flex: 1; }
 .md :deep(pre code) { padding: 0; background: none; }
 .md :deep(blockquote) { margin: 0 0 .7em; padding-left: 10px; border-left: 3px solid var(--line); color: var(--ink-2); }
 .md :deep(a) { color: inherit; text-decoration: underline; }
-.md :deep(a.filelink) { font-size: 12.5px; padding: 1px 6px; border-radius: 5px; background: var(--accent); text-decoration: none; font-weight: 600; }
+.md :deep(a.filelink) { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: 12.5px; line-height: 1.4; padding: 1px 8px 1px 4px; vertical-align: baseline; border-radius: 999px; background: var(--accent-soft); color: var(--ink); text-decoration: none; font-weight: 600; box-shadow: none; transition: background .12s, box-shadow .12s; }
+.md :deep(a.filelink::before) { content: ''; flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1b17' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center / 9px no-repeat; }
+.md :deep(a.filelink:hover) { background: var(--accent); box-shadow: 0 3px 10px rgba(20, 15, 5, .14); }
+.md :deep(a.filelink small) { font-size: 10px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+/* the Brain's chat: when open it takes most of the page, as the main way into the brain */
+.nchat-dock.wide .nchat.open { width: min(980px, 100%); }
+.nchat-dock.wide .msgs { max-height: min(68vh, 760px); }
 .ai.pending p { color: var(--ink-3); font-style: italic; }
 .agent-notice button { margin-top: 8px; padding: 5px 10px; border-radius: 99px; background: var(--accent); color: var(--ink); font-size: 12px; font-weight: 700; }
 .compose { display: flex; gap: 8px; align-items: flex-end; padding: 8px 8px 8px 10px; }

@@ -91,6 +91,8 @@ export function ready(root, seen) {
     const at = Math.max(seen.baseline || 0, seen.items[it.key] || 0, it.card ? seen.items[it.card] || 0 : 0)
     it.read = it.time <= at
   }
+  // the thread already carries the "Needs you" label, so the line says only what is waited for
+  for (const it of items) if (it.waiting) it.title = it.title.replace(/^Waiting on you: (.)/, (_, c) => c.toUpperCase())
   const out = items.filter(it => it.card || it.type === 'output')
   out.sort((a, b) => b.time - a.time)
   return { items: out, unread: out.filter(i => !i.read).length }

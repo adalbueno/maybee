@@ -43,9 +43,9 @@ Click **Do the next step** on a card. Maybee hands the card to the AI assistant 
 
 ### Inbox
 
-When the agent needs your OK, it asks in **Needs you**. When it finishes something, it lands in **For you**, one line per card, like mail. Answer and approve from the chat at the bottom. You can attach a PDF, a screenshot or a spreadsheet in any chat and the agent reads it.
+The Inbox lists what the agent changed and made, one line per card, like mail. A card waiting for your OK says **Needs you**, on the board and in the Inbox. Answer and approve from the chat at the bottom. You can attach a PDF, a screenshot or a spreadsheet in any chat and the agent reads it.
 
-<p align="center"><img src="docs/img/inbox-needs.webp" alt="The Inbox, with requests waiting for the owner" width="900"></p>
+<p align="center"><img src="docs/img/inbox.webp" alt="The Inbox, one line per card, two of them marked Needs you" width="900"></p>
 
 ### Brain
 

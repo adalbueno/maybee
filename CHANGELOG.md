@@ -5,6 +5,9 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 
 ## Unreleased
 
+- **A Brain you can take in at a glance.** The Brain opens on an Overview: the project, where it stands and what it
+  learned most recently. The folders are one click away, under Files.
+- **File links that read like names.** In the chats, a file shows its folder and title, and the Brain's chat opens wider.
 - **The Inbox is an inbox.** One list, one line per card: what your agent changed and the files it made. What you
   changed yourself, or asked for in that card's chat, stays out. The item you open keeps its place.
 - **"Needs you" is on the card.** When your agent waits for you, the card says so on the board, in the note and in the
