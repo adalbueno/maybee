@@ -5,6 +5,8 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 
 ## Unreleased
 
+- **Selection you can see in code and quotes.** Selecting text inside a code block or a quote in a note now shows
+  the highlight, like everywhere else in the note.
 - **Your agent's door, in modals.** When your agent connects, Maybee checks your Premium membership and says so. If it
   needs you to log in to Skool, one button opens it, and only when you press it. Without Premium, you see what your agent
   would do for you and how to get it.
