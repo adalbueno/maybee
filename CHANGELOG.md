@@ -5,6 +5,8 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 
 ## Unreleased
 
+- **Counting visits, privately.** my.heymaybee.com counts how many times the app is opened and where visitors come
+  from (Vercel Web Analytics, no cookies). Your workspace and note names are never sent.
 - **Selection you can see in code and quotes.** Selecting text inside a code block or a quote in a note now shows
   the highlight, like everywhere else in the note.
 - **Your agent's door, in modals.** When your agent connects, Maybee checks your Premium membership and says so. If it
