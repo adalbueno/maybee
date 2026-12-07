@@ -78,6 +78,7 @@ async function routines(root, index, today, keepUntil) {
       path: f.rel,
       title: String(fm.short || fm.title || path.basename(f.rel, '.md')).replace(/^Post today's |^Publish today's |^Make and publish today's /, '').replace(/^./, c => c.toUpperCase()),
       full: String(fm.title || ''),
+      waiting: fm.waiting_on_owner ? String(fm.waiting_on_owner) : null,
       recurring: fm.recurring || 'daily',
       last,
       done: last === today,

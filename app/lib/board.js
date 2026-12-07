@@ -88,6 +88,8 @@ async function readCard(root, rel) {
     whyNot: stage === 'not' ? whyNot(fm, body) : '',
     react: { hard: Number(fm.hard) || null, members: Number(fm.value_members) || null, money: Number(fm.value_money) || null },
     nextStep: fm.next_step ? String(fm.next_step) : null,
+    // what the agent waits on the owner for, on the card itself (the Inbox only says it arrived)
+    waiting: fm.waiting_on_owner ? String(fm.waiting_on_owner) : null,
     rank: Number.isFinite(Number(fm.rank)) && fm.rank !== null && fm.rank !== '' ? Number(fm.rank) : null,
     mtime: st.mtimeMs,
     ...priority(fm),

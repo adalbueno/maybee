@@ -422,6 +422,7 @@ const updated = computed(() => note.value && note.value.mtime
 
         <template v-else>
           <template v-if="tabbed">
+            <div v-if="note.frontmatter && note.frontmatter.waiting_on_owner" class="needs-you v-needs" title="Answer in this card's chat; Maybee clears it once it is settled"><span>Needs you</span>{{ note.frontmatter.waiting_on_owner }}</div>
             <nav class="v-tabs">
               <button v-for="t in TABS" :key="t[0]" :class="{ on: curTab === t[0] }" @click="setTab(t[0])">{{ tabLabel(t) }}<small v-if="t[0] === 'changes' && !parts.record && changes.length">{{ changes.length }}</small></button>
             </nav>

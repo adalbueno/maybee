@@ -647,6 +647,10 @@ a { color: inherit; }
 .next-step { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); }
 .next-step span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #8a6d00; margin-bottom: 2px; }
 .next-step.missing { background: var(--card); color: var(--ink-3); font-weight: 500; }
+/* what the agent waits on the owner for: on the card, in the accent, until it is answered */
+.needs-you { margin-top: 12px; padding: 10px 13px; border-radius: 14px; border: 2px solid var(--accent); background: var(--card-hi); font-size: 13.5px; font-weight: 600; line-height: 1.45; color: var(--ink); }
+.needs-you span { display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent); font-size: 10.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; vertical-align: 1px; }
+.v-needs { margin: 0 0 14px; }
 .next-step.missing span { color: var(--ink-3); }
 
 /* ---------- library and numbers (v3) ---------- */

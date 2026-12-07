@@ -33,7 +33,7 @@ async function loadBand() {
     const [st, dash] = await Promise.all([fetch('/api/state').then(r => r.json()), fetch('/api/note?path=DASHBOARD.md').then(r => r.json()).catch(() => ({}))])
     const doc = new DOMParser().parseFromString(dash.html || '', 'text/html')
     const links = [...doc.querySelectorAll('a[data-path]')].map(a => ({ path: a.dataset.path, text: a.textContent.trim() })).filter(l => !DEFINES[l.path])
-    band.value = { project: st.project || {}, focus: (st.focus || [])[0], waiting: (st.waiting || []).length, links }
+    band.value = { project: st.project || {}, focus: (st.focus || [])[0], links }
   } catch {}
   try { const d = await fetch('/api/foundations').then(r => r.json()); missing.value = Array.isArray(d.missing) ? d.missing : [] } catch {}
 }
@@ -51,7 +51,7 @@ const gridFiles = computed(() => q.value ? matches.value.slice(0, limit.value) :
 // one line of what each one says: the project's goal, the current focus, and what the dashboard links to
 const bandCards = computed(() => band.value ? [
   { path: 'PROJECT.md', name: 'Project', line: band.value.project.goal || band.value.project.summary || 'What it is, for whom' },
-  { path: 'STATE.md', name: 'State', line: band.value.focus ? band.value.focus.title : 'Where it stands now', badge: band.value.waiting },
+  { path: 'STATE.md', name: 'State', line: band.value.focus ? band.value.focus.title : 'Where it stands now' },
   { path: 'DASHBOARD.md', name: 'Dashboard', line: band.value.links.length ? band.value.links.map(l => l.text).join(' · ') : 'Links to everything' },
 ] : [])
 const timeOf = p => (items.value.find(i => i.path === p) || {}).time

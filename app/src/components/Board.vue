@@ -353,6 +353,7 @@ async function pull(card, stage) {
               draggable="true" @dragstart="rStart(r, $event)" @dragend="rEnd" @dragover="rEnter(r, $event)" @drop="rDrop(r, $event)" @click="emit('open', { path: r.path, key: r.path })">
               <h3>{{ r.full || r.title }}</h3>
               <p>{{ routineLine(r) }}</p>
+              <div v-if="r.waiting" class="needs-you"><span>Needs you</span>{{ r.waiting }}</div>
               <div class="k-moves" @click.stop>
                 <button class="start" :disabled="routineBusy(r) || r.done" @click="runRoutine(r)">{{ r.done ? 'Done today' : routineLabel(r) }}</button>
               </div>
@@ -373,6 +374,7 @@ async function pull(card, stage) {
             <h3 class="rated">{{ c.title }}</h3>
             <p v-if="c.description">{{ c.description }}</p>
             <p v-if="col.key === 'not' && c.whyNot" class="why-not"><span>Why not</span>{{ c.whyNot }}</p>
+            <div v-if="c.waiting" class="needs-you"><span>Needs you</span>{{ c.waiting }}</div>
             <div v-if="col.key === 'now' && c.nextStep" class="next-step">
               <span>Next step</span>{{ c.nextStep }}
             </div>
