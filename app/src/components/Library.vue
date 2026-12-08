@@ -98,11 +98,16 @@ function openDir(p) { slid.value = true; trail.value = path.value.concat(p) }
 function goTo(level) { if (level < path.value.length) slid.value = true; trail.value = path.value.slice(0, level) }
 const crumbs = computed(() => path.value.map(label))
 const label = d => (!d.includes('/') && NAMES[d]) || d.split('/').pop()
-// a short status (draft, scheduled, done), not a sentence
-const shortStatus = f => f.status && String(f.status).length <= 14 ? f.status : null
-// a file's icon: what kind of note it is, in the board's colours for cards
-const ICONS = { Idea: ['💡', '#c9c4b6'], Task: ['✓', '#4a7dff'], Routine: ['↻', '#a56bdb'], Decision: ['⚖', '#2f9e5b'], Knowledge: ['✦', '#a56bdb'], Log: ['≡', '#9a968c'], Project: ['◆', '#f2b705'], Member: ['☺', '#4a7dff'], Owner: ['☺', '#4a7dff'] }
-const iconOf = f => { const [t, c] = ICONS[f.kind] || ['¶', '#9a968c']; return { t, c } }
+// A card of the board wears its stage's colour, the same as its column; everything else, a colour for what it is
+const STAGES = { maybe: ['Maybe', '#a89f88'], next: ['Next', '#4a7dff'], now: ['Now', '#f2b705'], done: ['Done', '#2f9e5b'], not: ['Not now', '#e0503a'] }
+const KINDS = { Knowledge: '#8b6bd9', Decision: '#0f9d9a', Member: '#d9669a', Owner: '#d9669a', Project: '#c99700', Log: '#8d897f', Archive: '#8d897f', Numbers: '#8d897f', 'Your words': '#d9669a', System: '#8d897f', Note: '#7d8798' }
+const MADE = '#e8833a' // what was made: posts, pages, classroom, videos…
+const ASSET = '#2d93ad' // pictures and videos themselves
+function toneOf(f) {
+  if (f.stage) { const [name, c] = STAGES[f.stage] || STAGES.maybe; return { c, name: f.kind === 'Routine' ? 'Routine' : name } }
+  if (f.media) return { c: ASSET, name: f.media === 'video' ? 'Video' : 'Image' }
+  return { c: KINDS[f.kind] || MADE, name: f.kind }
+}
 // a video's length, read from the file itself once it loads
 const lengths = ref({})
 const mmss = t => Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0')
@@ -256,6 +261,10 @@ watch(q, v => {
 })
 
 const raw = p => '/raw?path=' + encodeURIComponent(p)
+// a picture that does not load leaves the card as it was, without a broken image
+const broken = ref(new Set())
+const coverOf = f => f.cover && !broken.value.has(f.cover) ? f.cover : null
+const noCover = p => { broken.value = new Set(broken.value).add(p) }
 function ago(ms) {
   const d = Math.round((Date.now() - ms) / 86400000)
   if (d <= 0) return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -265,36 +274,72 @@ function ago(ms) {
 }
 const folder = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '·'
 
-// Overview (the default) or Files (the folder explorer). Typing in the bar always shows the search, in Files.
+// Overview (the default) or Files (the folder explorer). Typing in the bar filters the one you are on.
 const view = ref(recall('maybee.brain.view', 'overview') === 'files' ? 'files' : 'overview')
-watch(view, v => store('maybee.brain.view', v))
-const showFiles = computed(() => !!q.value || view.value === 'files')
+watch(view, v => { store('maybee.brain.view', v); kind.value = 'all' })
+const showFiles = computed(() => view.value === 'files')
 // what the brain remembers, freshest first: notes only (no logs, archive or media), not the files that define the project
 const memories = computed(() => items.value
   .filter(it => it.path.endsWith('.md') && !FIXED.has(it.path) && !it.media && it.kind !== 'Log' && it.kind !== 'Archive' && !it.path.startsWith('logs/'))
   .sort((a, b) => (b.time || 0) - (a.time || 0)))
-const fresh = computed(() => memories.value.slice(0, 2))
-const recent = computed(() => memories.value.slice(2, 10))
-const fading = computed(() => memories.value.slice(10, 24))
-const forgotten = computed(() => Math.max(0, memories.value.length - 24))
-const kindLine = f => [f.kind, f.time ? ago(f.time) : null, shortStatus(f)].filter(Boolean).join(' · ')
+const fresh = computed(() => q.value ? [] : memories.value.slice(0, 2))
+const recent = computed(() => q.value ? [] : memories.value.slice(2, 10))
+// while searching, the Overview shows everything that matches, also what scrolling leaves out (logs, archive, pictures):
+// by title, path or description, or by what is inside the note. A picture is its own cover.
+const found = computed(() => {
+  const hits = new Set([...matches.value.map(m => m.path), ...inside.value.map(h => h.path)])
+  return items.value.filter(it => hits.has(it.path))
+    .map(it => it.media === 'image' ? { ...it, cover: it.path } : it)
+    .sort((a, b) => (b.time || 0) - (a.time || 0))
+})
+// then everything else, month by month, a few more each time the end of the page comes near
+const PAGE = 24
+const shown = ref(PAGE)
+const older = computed(() => q.value ? found.value : memories.value.slice(10))
+const months = computed(() => {
+  const out = []
+  for (const f of older.value.slice(0, shown.value)) {
+    const d = new Date(f.time || 0)
+    const name = d.toLocaleDateString('en-GB', d.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
+    if (out[out.length - 1]?.name !== name) out.push({ name, files: [] })
+    out[out.length - 1].files.push(f)
+  }
+  return out
+})
+const end = ref(null) // the marker after the last card
+let watcher = null
+watch(end, el => {
+  watcher?.disconnect()
+  if (!el) return
+  watcher = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return
+    shown.value += PAGE
+    // look again once the new cards are in: a tall window may still show the marker
+    nextTick(() => { if (end.value) { watcher.unobserve(end.value); watcher.observe(end.value) } })
+  }, { root: el.closest('.vover'), rootMargin: '600px' })
+  watcher.observe(el)
+})
+onBeforeUnmount(() => watcher?.disconnect())
+watch(() => props.workspace, () => { shown.value = PAGE })
+watch(q, () => { shown.value = PAGE; document.querySelector('.vover')?.scrollTo(0, 0) })
 const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/').pop() }).title
 </script>
 
 <template>
   <div class="vault-shell">
-    <div v-if="!q" class="vswitch" role="tablist" aria-label="Brain view">
+    <div class="vswitch" role="tablist" aria-label="Brain view">
       <button role="tab" :aria-selected="view === 'overview'" :class="{ on: view === 'overview' }" @click="view = 'overview'">Overview</button>
       <button role="tab" :aria-selected="view === 'files'" :class="{ on: view === 'files' }" @click="view = 'files'">Files</button>
     </div>
-    <!-- Overview: the project and where it stands, then what the brain knows, freshest first; older things fade -->
+    <!-- Overview: the project and where it stands, then what the brain knows, freshest first, as far down as you scroll -->
     <section v-if="!showFiles" class="vover">
       <header class="vbig-head">
         <h3>{{ home }}</h3>
-        <small>{{ memories.length }} {{ memories.length === 1 ? 'memory' : 'memories' }} · fresh things first</small>
+        <small v-if="q">{{ found.length }} {{ found.length === 1 ? 'result' : 'results' }} for “{{ q.trim() }}”</small>
+        <small v-else>{{ memories.length }} {{ memories.length === 1 ? 'memory' : 'memories' }} · fresh things first</small>
       </header>
-      <p v-if="missing.length" class="vmissing">This workspace is missing {{ missing.length }} {{ missing.length === 1 ? 'file' : 'files' }} for your audience, offer, brand and decisions.<button :disabled="filling" @click="addFoundations">{{ filling ? 'Adding…' : 'Add them' }}</button></p>
-      <div v-if="band" class="vo-id">
+      <p v-if="!q && missing.length" class="vmissing">This workspace is missing {{ missing.length }} {{ missing.length === 1 ? 'file' : 'files' }} for your audience, offer, brand and decisions.<button :disabled="filling" @click="addFoundations">{{ filling ? 'Adding…' : 'Add them' }}</button></p>
+      <div v-if="!q && band" class="vo-id">
         <div class="vo-proj" role="button" tabindex="0" @click="emit('open', { path: 'PROJECT.md' })" @keydown.enter.self="emit('open', { path: 'PROJECT.md' })">
           <span class="vo-label">◆ Project</span>
           <b class="vo-goal">{{ band.project.goal || band.project.summary || 'What it is, for whom' }}</b>
@@ -310,29 +355,42 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
       <template v-if="fresh.length">
         <h4 class="vo-h">Fresh</h4>
         <div class="vo-fresh">
-          <div v-for="f in fresh" :key="f.path" class="vo-card big" role="button" tabindex="0" :class="{ sel: activePath === f.path }" :title="f.path" @click="emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
-            <span class="vo-meta"><span class="vicon" :style="{ '--c': iconOf(f).c }">{{ iconOf(f).t }}</span>{{ kindLine(f) }}</span>
+          <div v-for="f in fresh" :key="f.path" class="vo-card big" role="button" tabindex="0" :class="{ sel: activePath === f.path }" :style="{ '--c': toneOf(f).c }" :title="f.path" @click="emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
+            <img v-if="coverOf(f)" class="vo-cover" :src="raw(f.cover)" loading="lazy" alt="" @error="noCover(f.cover)" />
             <b>{{ f.title }}</b>
-            <span v-if="f.desc" class="vo-desc">{{ f.desc }}</span>
+            <span v-if="f.desc || f.opening" class="vo-desc">{{ f.desc || f.opening }}</span>
+                        <span class="vo-foot"><span class="vtag">{{ toneOf(f).name }}</span><time>{{ f.time ? ago(f.time) : '' }}</time></span>
           </div>
         </div>
       </template>
       <template v-if="recent.length">
         <h4 class="vo-h">Recent</h4>
         <div class="vo-recent">
-          <div v-for="f in recent" :key="f.path" class="vo-card" role="button" tabindex="0" :class="{ sel: activePath === f.path }" :title="f.path" @click="emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
-            <span class="vo-meta"><span class="vicon" :style="{ '--c': iconOf(f).c }">{{ iconOf(f).t }}</span>{{ kindLine(f) }}</span>
+          <div v-for="f in recent" :key="f.path" class="vo-card" role="button" tabindex="0" :class="{ sel: activePath === f.path }" :style="{ '--c': toneOf(f).c }" :title="f.path" @click="emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
+            <img v-if="coverOf(f)" class="vo-cover" :src="raw(f.cover)" loading="lazy" alt="" @error="noCover(f.cover)" />
             <b>{{ f.title }}</b>
+            <span v-if="f.desc || f.opening" class="vo-desc">{{ f.desc || f.opening }}</span>
+            <span class="vo-foot"><span class="vtag">{{ toneOf(f).name }}</span><time>{{ f.time ? ago(f.time) : '' }}</time></span>
           </div>
         </div>
       </template>
-      <template v-if="fading.length">
-        <h4 class="vo-h faint">Fading</h4>
-        <p class="vo-fading">
-          <a v-for="(f, i) in fading" :key="f.path" href="#" :title="f.path" :style="{ opacity: Math.max(.35, 1 - i * .05) }" @click.prevent="emit('open', { path: f.path })">{{ f.title }}</a>
-        </p>
+      <template v-for="m in months" :key="m.name">
+        <h4 class="vo-h">{{ m.name }}</h4>
+        <div class="vo-recent">
+          <div v-for="f in m.files" :key="f.path" class="vo-card" role="button" tabindex="0" :class="{ sel: activePath === f.path }" :style="{ '--c': toneOf(f).c }" :title="f.path" @click="emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
+            <img v-if="coverOf(f)" class="vo-cover" :src="raw(f.cover)" loading="lazy" alt="" @error="noCover(f.cover)" />
+            <span v-else-if="f.media === 'video'" class="vo-video">
+              <video class="vo-cover" :src="raw(f.path) + '#t=0.5'" preload="metadata" muted></video>
+              <i class="vplay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i>
+            </span>
+            <b>{{ f.title }}</b>
+            <span v-if="f.desc || f.opening" class="vo-desc">{{ f.desc || f.opening }}</span>
+                        <span class="vo-foot"><span class="vtag">{{ toneOf(f).name }}</span><time>{{ f.time ? ago(f.time) : '' }}</time></span>
+          </div>
+        </div>
       </template>
-      <p class="vo-more">{{ forgotten ? 'And ' + forgotten + ' more. ' : '' }}Ask or search below to bring one back, or open <a href="#" @click.prevent="view = 'files'">Files</a> to browse the folders.</p>
+      <div v-if="shown < older.length" ref="end" class="vo-end" aria-hidden="true"></div>
+      <p v-else class="vo-more">{{ q ? (found.length ? 'That is all that matches.' : 'Nothing matches here.') : 'That is everything.' }} Ask or search below, or open <a href="#" @click.prevent="view = 'files'">Files</a> to browse the folders.</p>
     </section>
     <!-- Folders: the open folder is one big card of cards; the folders above it close into columns on the left, like the board's -->
     <div v-else class="vbrowse">
@@ -384,7 +442,7 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
             <span class="vmeta">{{ d.count }} {{ d.count === 1 ? 'file' : 'files' }}</span>
             <span class="vpeek"><span v-for="n in d.peek" :key="n">{{ n }}</span></span>
           </div>
-          <div v-for="f in gridFiles" :key="f.path" class="vcard vfile" role="button" tabindex="0" :class="{ sel: activePath === f.path, vmed: f.media, dragging: drag && drag.path === f.path, 'menu-open': menuFor === f.path }" :title="f.path"
+          <div v-for="f in gridFiles" :key="f.path" class="vcard vfile toned" role="button" tabindex="0" :style="{ '--c': toneOf(f).c }" :class="{ sel: activePath === f.path, vmed: f.media || coverOf(f), dragging: drag && drag.path === f.path, 'menu-open': menuFor === f.path }" :title="f.path"
             :draggable="renaming !== f.path" @dragstart="onDragStart($event, f.path, false)" @dragend="onDragEnd"
             @click="renaming !== f.path && emit('open', { path: f.path })" @keydown.enter.self="emit('open', { path: f.path })">
             <span v-if="canReveal || !locked(f.path, false)" class="vmore" role="button" title="More" @click.stop="menuFor = menuFor === f.path ? null : f.path">⋯</span>
@@ -403,13 +461,13 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
                 <em v-if="lengths[f.path]" class="vlen">{{ mmss(lengths[f.path]) }}</em>
               </template>
             </span>
-            <span v-else class="vicon" :style="{ '--c': iconOf(f).c }">{{ iconOf(f).t }}</span>
+            <span v-else-if="coverOf(f)" class="vmedia cover"><img :src="raw(f.cover)" loading="lazy" alt="" @error="noCover(f.cover)" /></span>
             <input v-if="renaming === f.path" v-model="renameText" class="vren" @click.stop @keydown.enter.prevent="saveRename" @keydown.esc.stop="renaming = null" @blur="saveRename" />
             <b v-else>{{ DEFINES[f.path] ? DEFINES[f.path][0] : f.title }}</b>
             <span v-if="DEFINES[f.path]" class="vdef">{{ DEFINES[f.path][1] }}</span>
+            <span v-else-if="!f.media && !coverOf(f) && (f.desc || f.opening)" class="vsnip">{{ f.desc || f.opening }}</span>
             <span class="vmeta">
-              <template v-if="f.date">{{ day(f.date) }}</template><template v-else>{{ ago(f.time) }}</template>
-              <span v-if="shortStatus(f)" class="vst" :class="'s-' + f.status">{{ f.status }}</span>
+              <span class="vtag">{{ toneOf(f).name }}</span>              <time><template v-if="f.date">{{ day(f.date) }}</template><template v-else>{{ ago(f.time) }}</template></time>
             </span>
           </div>
           <p v-if="q ? !matches.length && !inside.length && !qDirs.length : !current.dirs.length && !current.files.length" class="end">{{ q ? 'Nothing matches.' : 'This folder is empty.' }}</p>
@@ -457,22 +515,31 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
 .vo-links { margin-top: 4px; font-size: 13px; color: var(--ink-3); }
 .vo-links a { color: var(--ink-2); }
 .vo-h { margin: 0 4px 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.vo-h.faint { color: var(--ink-3); }
 .vo-fresh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
 .vo-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 22px; }
 @media (max-width: 700px) { .vo-fresh { grid-template-columns: 1fr; } }
-.vo-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; background: color-mix(in srgb, var(--card-hi) 75%, transparent); border-radius: 18px; cursor: pointer; transition: box-shadow .15s, transform .15s; }
-.vo-card.big { padding: 20px 22px; background: var(--card-hi); box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.vo-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 128px; overflow: hidden; padding: 16px; border-radius: 18px; cursor: pointer; transition: box-shadow .15s, transform .15s; }
+/* a card: paper with an edge and a shadow, its colour on the top */
+.vo-card, .vcard.toned { background: color-mix(in srgb, var(--c) 4%, #fff); border: 1px solid color-mix(in srgb, var(--c) 28%, var(--line)); border-top: 5px solid var(--c); box-shadow: 0 1px 2px rgba(20, 15, 5, .06), 0 4px 12px rgba(20, 15, 5, .05); }
+.vo-card.big { padding: 20px 22px; }
+.vo-card.sel, .vcard.toned.sel { box-shadow: 0 0 0 2px var(--ink); }
+.vo-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.vo-foot time, .vcard.toned .vmeta time { margin-left: auto; }
+.vtag, .vo-foot time, .vcard.toned .vmeta time { white-space: nowrap; }
+.vtag { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--c) 55%, var(--ink)); background: color-mix(in srgb, var(--c) 24%, #fff); }
+.vcard.toned .vmedia { border-radius: 12px 12px 0 0; }
+.vcard.toned .vmeta { align-self: stretch; flex-wrap: nowrap; }
 .vo-card:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, .09); transform: translateY(-2px); }
 .vo-card.sel { box-shadow: 0 0 0 2px var(--ink); }
 .vo-card b { font-size: 14.5px; line-height: 1.3; letter-spacing: -.01em; }
 .vo-card.big b { font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
-.vo-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
-.vo-meta .vicon { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
+/* the note's picture, across the top of its card */
+.vo-cover { display: block; width: calc(100% + 32px); margin: -16px -16px 2px; flex: none; height: 104px; object-fit: cover; object-position: top center; background: var(--card); }
+.vo-video { position: relative; display: block; flex: none; }
+.vo-video .vo-cover { background: var(--dark); }
+.vo-card.big .vo-cover { width: calc(100% + 44px); margin: -20px -22px 4px; height: 230px; object-position: center; }
 .vo-desc { font-size: 13.5px; line-height: 1.45; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.vo-fading { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 4px 14px; font-size: 13.5px; line-height: 1.5; }
-.vo-fading a { color: var(--ink-2); text-decoration: none; }
-.vo-fading a:hover { opacity: 1 !important; color: var(--ink); text-decoration: underline; }
+.vo-end { height: 1px; }
 .vo-more { margin: 0 4px; font-size: 13px; color: var(--ink-3); }
 .vo-more a { color: var(--ink-2); }
  /* laid out like the board: the big card fills the page, the bar sits under it */
@@ -506,6 +573,7 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
 .vtoast { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 14px; max-width: min(720px, 92%); padding: 10px 12px 10px 18px; border-radius: 14px; background: var(--dark); color: #fff; font-size: 13.5px; font-weight: 600; box-shadow: 0 12px 30px rgba(0, 0, 0, .25); }
 .vtoast button { flex: none; border: 0; border-radius: 99px; padding: 6px 12px; background: var(--accent); color: var(--ink); font: 700 12.5px var(--sans); cursor: pointer; }
 .vbig-head.search { flex-wrap: wrap; }
+.vbig-head.search .vchips { margin-right: -216px; }
 .vbig-head.inside { margin-top: 26px; }
 .vchips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .vchips button { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--card-hi); border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
@@ -534,6 +602,9 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
 /* the open folder: one big card of cards */
 .vbig { flex: 1; min-width: 0; overflow-y: auto; border-radius: 28px; padding: 20px 20px 22px; }
 .vbig-head { display: flex; align-items: baseline; gap: 12px; margin: 2px 4px 16px; }
+/* the page's own header stays put while it scrolls: the Overview | Files switch sits on it, never over a card */
+.vover, .vbig { padding-top: 0 !important; }
+.vover > .vbig-head, .vbig > .vbig-head:not(.inside) { position: sticky; top: 0; z-index: 3; margin: 0 -20px 6px; padding: 22px 240px 14px 24px; background: var(--card); }
 .vbig-head h3 { margin: 0; font-size: 22px; letter-spacing: -.03em; }
 .vbig-head small { font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
@@ -550,19 +621,16 @@ const titleOf = p => (items.value.find(x => x.path === p) || { title: p.split('/
 .vpeek { display: flex; flex-direction: column; gap: 3px; width: 100%; }
 .vpeek span { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vcard.folder .vmeta { margin-top: 0; }
-/* a file: an icon of its kind, or the picture itself */
+/* a file: its colour, and the picture itself when there is one */
 .vicon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 14%, #fff); }
 .vcard.vmed { padding: 0 0 14px; }
 .vcard.vmed b, .vcard.vmed .vmeta { padding: 0 14px; }
 .vmedia { position: relative; width: 100%; height: 110px; background: var(--dark); margin-bottom: 6px; border-radius: 18px 18px 0 0; overflow: hidden; }
 .vmedia img, .vmedia video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vmedia.cover { background: var(--card); }
+.vmedia.cover img { object-position: top center; }
 .vplay { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; display: grid; place-items: center; background: rgba(22, 21, 19, .72); color: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .3); backdrop-filter: blur(4px); transition: transform .15s; }
 .vplay svg { width: 20px; height: 20px; margin-left: 2px; }
 .vcard:hover .vplay { transform: scale(1.1); }
 .vlen { position: absolute; right: 8px; bottom: 8px; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: rgba(22, 21, 19, .78); border-radius: 6px; padding: 2px 6px; }
-.vst { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
-.vst::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
-.vst.s-scheduled::before { background: #4a7dff; } .vst.s-scheduled { color: #2f6fdb; }
-.vst.s-published::before, .vst.s-done::before { background: var(--good); }
-.vst.s-draft::before, .vst.s-approved::before { background: #f2b705; }
 </style>

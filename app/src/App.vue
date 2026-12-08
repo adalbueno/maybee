@@ -39,6 +39,10 @@ const accessReady = ref(false)
 const workspaces = ref([])
 const activeWorkspace = ref('default')
 const workspaceMenuOpen = ref(false)
+// The hosted app only: the folder and the game belong to the page around the board (remote/boot.js). The event is
+// handled at once, inside the click, which Chrome requires to open its folder picker.
+const hosted = import.meta.env.MODE === 'remote'
+function askPage(name) { workspaceMenuOpen.value = false; window.dispatchEvent(new Event(name)) }
 // D254: routes. /workspace · /inbox · /brain (D260, D261: renamed from /desktop, /feed, /library; /activity became /inbox, /vault became /brain; About (/overview, /numbers) is gone, its parts live in the Brain; the old names still work), plus ?note=<path>&tab=<settings|changes> for a note.
 // ?place=desktop (the SessionStart hook, D241) still works; with no route, the remembered place.
 // D245: the Desktop is the board (old 'kanban' place maps to it)
@@ -451,6 +455,16 @@ onBeforeUnmount(() => { es && es.close(); clearInterval(heartbeatTimer); window.
               <span><b>Import playbook</b><small>From a .zip; nothing is overwritten</small></span>
             </button>
             <input ref="zipInput" type="file" accept=".zip,application/zip" hidden @change="importZipFile" />
+            <template v-if="hosted">
+              <button class="workspace-option workspace-add" @click="askPage('maybee:pick-folder')">
+                <span class="workspace-option-icon">⇄</span>
+                <span><b>Open another folder</b><small>Your agent has to listen there too</small></span>
+              </button>
+              <button class="workspace-option" @click="askPage('maybee:break')">
+                <span class="workspace-option-icon">🐝</span>
+                <span><b>Take a break</b><small>A little game; Esc brings you back</small></span>
+              </button>
+            </template>
             <form v-if="addingWorkspace" class="workspace-add-form" @submit.prevent="addWorkspace">
               <input v-model="newWorkspaceName" placeholder="Workspace name" maxlength="80" autofocus @keydown.esc="addingWorkspace = false" />
               <button type="submit" :disabled="!newWorkspaceName.trim()">Create</button>

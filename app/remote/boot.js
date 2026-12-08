@@ -125,16 +125,13 @@ async function playVisit() {
     },
   })
 }
-// A break, any time: three clicks on the bee at the top of the board open the game over it, and Back to my board (or Esc)
-// closes it. The best score is the same as while waiting.
+// A break, any time: three clicks on the bee at the top of the board, or "Take a break" in the workspace menu, open the
+// game over it, and Back to my board (or Esc) closes it. The best score is the same as while waiting.
 function watchForBreak() {
   let clicks = [], open = false
-  document.addEventListener('click', async e => {
-    if (open || !e.target.closest?.('img.mark')) return
-    const now = Date.now()
-    clicks = [...clicks.filter(t => now - t < 1200), now]
-    if (clicks.length < 3) return
-    clicks = []; open = true
+  async function takeBreak() {
+    if (open) return
+    open = true
     const host = document.createElement('div')
     host.id = 'maybee-break'
     host.style.cssText = 'position:fixed;inset:0;z-index:99999'
@@ -148,6 +145,26 @@ function watchForBreak() {
       logo,
       visit: { title: 'Take a break 🐝', text: 'Fly a few ideas to Done, then back to work.', status: 'Break time', note: 'Esc, or the button, takes you back', action: { label: 'Back to my board', onClick: close } },
     })
+  }
+  document.addEventListener('click', e => {
+    if (open || !e.target.closest?.('img.mark')) return
+    const now = Date.now()
+    clicks = [...clicks.filter(t => now - t < 1200), now]
+    if (clicks.length < 3) return
+    clicks = []
+    takeBreak()
+  })
+  window.addEventListener('maybee:break', takeBreak)
+}
+// "Open another folder" in the workspace menu: Chrome's picker, then the page starts over on the folder chosen. The
+// address goes back to the root, since it names a workspace of the folder being left.
+function watchForFolderChange() {
+  window.addEventListener('maybee:pick-folder', async () => {
+    try {
+      const h = await window.showDirectoryPicker({ id: 'maybee-workspace', mode: 'readwrite' })
+      await saveHandle(h)
+      location.assign('/')
+    } catch (e) { if (e.name !== 'AbortError') console.error('[maybee remote] folder', e) } // cancelled: stay here
   })
 }
 const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < 820
@@ -262,14 +279,16 @@ function patchRaw(api) {
   const fix = async (el, attr) => {
     const v = el.getAttribute(attr)
     if (!v || !v.startsWith('/raw?')) return
-    const p = new URLSearchParams(v.slice(5)).get('path')
+    // a video's #t=0.5 (the frame its thumbnail shows) is not part of the file's name: it goes back on the new address
+    const [query, hash] = v.slice(5).split('#')
+    const p = new URLSearchParams(query).get('path')
     if (!p) return
     if (!urls.has(p)) {
       const blob = await api.rawBlob(p).catch(() => null)
       if (!blob) return
       urls.set(p, URL.createObjectURL(blob))
     }
-    if (el.getAttribute(attr) === v) el.setAttribute(attr, urls.get(p))
+    if (el.getAttribute(attr) === v) el.setAttribute(attr, urls.get(p) + (hash ? '#' + hash : ''))
   }
   const sweep = root => {
     if (root.nodeType !== 1) return
@@ -470,6 +489,7 @@ export async function boot() {
   }
   document.getElementById('maybee-connect')?.remove()
   watchForBreak()
+  watchForFolderChange()
   // remember the owner's name for the next welcome back (the first-run chat writes it: "Call the owner Adal.")
   window.fetch('/api/source?path=' + encodeURIComponent('owner/preferences.md')).then(r => r.json()).then(n => {
     const m = /Call the owner ([^.\n]{1,60})\./.exec((n && n.text) || '')

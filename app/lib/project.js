@@ -546,6 +546,47 @@ function libKind(rel, kind) {
   return kind
 }
 
+// The picture a note shows in the Brain: its `cover` or `image` line, else the first picture it shows, else the first one
+// it links to. Only files of the project; a picture from the web is never fetched for a thumbnail.
+const IMAGE = /\.(png|jpe?g|webp|gif)$/i
+const FILE = String.raw`[^\]\)\n|#<>]+?\.(?:png|jpe?g|webp|gif)`
+const mdTarget = String.raw`\]\(\s*<?(${FILE})>?(?:\s+"[^"\n]*")?\s*\)`
+const wikiTarget = String.raw`\[\[(${FILE})(?:[|#][^\]\n]*)?\]\]`
+const COVERS = [
+  new RegExp(String.raw`!\[[^\]\n]*${mdTarget}|!${wikiTarget}`, 'gi'), // shown in the note
+  new RegExp(String.raw`${mdTarget}|${wikiTarget}`, 'gi'), // linked from it
+]
+function coverOf(rel, { fm, body }) {
+  const find = target => {
+    if (/^[a-z]+:/i.test(target)) return null
+    let hit = null
+    try { hit = resolveName(target.trim(), rel) } catch {} // a stray % in a name
+    return hit && IMAGE.test(hit) && !isHidden(hit) ? hit : null
+  }
+  for (const v of [fm.cover, fm.image, fm.deliverable]) {
+    const hit = typeof v === 'string' && find(v.replace(/^!?\[\[|(\|[^\]]*)?\]\]$/g, ''))
+    if (hit) return hit
+  }
+  const text = body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, '').replace(/`[^`\n]*`/g, '') // an example in code is not a picture
+  for (const re of COVERS) {
+    for (const m of text.matchAll(re)) {
+      const hit = find(m[1] || m[2])
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
+// the first words of a note without a description, so its card says something: plain text, no headings or markup
+function openingOf(body) {
+  const text = body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '')
+    .split('\n').filter(l => !/^\s*(#|\||!\[|---|<)/.test(l)).join(' ')
+    .replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(^|\s)(>|[-*+]|\d+\.|\[[ xX]\])(?=\s)/g, '$1').replace(/[*_`~]+/g, '').replace(/\s+/g, ' ').trim()
+  return text.length > 160 ? text.slice(0, 160).replace(/\s+\S*$/, '') + '…' : text
+}
+
 export async function library() {
   const items = []
   for (const f of index.values()) {
@@ -558,7 +599,7 @@ export async function library() {
       const fmDate = n.fm.scheduled || n.fm.published || n.fm.date
       const fileDate = /(^|\/)(\d{4}-\d{2}-\d{2})[^/]*$/.exec(f.rel)
       const date = fmDate ? String(fmDate instanceof Date ? fmDate.toISOString() : fmDate).slice(0, 10) : fileDate ? fileDate[2] : null // the date the note is about (a post's day), for the Folders view
-      items.push({ path: f.rel, ext: f.ext, time: f.mtime, kind: libKind(f.rel, kindOf(f.rel, n.fm)), title: n.title, date, fmTitle: typeof n.fm.title === 'string' ? n.fm.title : '', desc: desc.length > 200 ? desc.slice(0, 200).replace(/\s+\S*$/, '') + '…' : desc, status: n.fm.status || n.fm.stage || null })
+      items.push({ path: f.rel, ext: f.ext, time: f.mtime, kind: libKind(f.rel, kindOf(f.rel, n.fm)), title: n.title, date, fmTitle: typeof n.fm.title === 'string' ? n.fm.title : '', desc: desc.length > 200 ? desc.slice(0, 200).replace(/\s+\S*$/, '') + '…' : desc, status: n.fm.status || n.fm.stage || null, cover: coverOf(f.rel, n), opening: desc ? '' : openingOf(n.body), stage: /^ideas\/[^/]+\.md$/.test(f.rel) ? n.fm.stage || 'maybe' : null })
     } else {
       items.push({ path: f.rel, ext: f.ext, time: f.mtime, kind: libKind(f.rel, kindOf(f.rel, {})), title: path.basename(f.rel), media: VIDEO.has(f.ext) ? 'video' : 'image' })
     }

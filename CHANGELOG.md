@@ -5,6 +5,14 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 
 ## Unreleased
 
+- **Search filters what you are looking at.** On the Overview it shows everything that matches as cards,
+  logs, archive and pictures too; in Files, the folders and files.
+- **The Brain keeps going.** Scroll the Overview and everything it remembers follows, month by month.
+- **Colour tells what it is.** In the Brain a card wears its stage's colour, as on the board; knowledge, decisions,
+  people, finished work and pictures have their own.
+- **Pictures in the Brain.** A note with an image shows it on its card, in the Overview and in Files. Videos show a
+  frame of themselves again.
+- **Change folder, or take a break, from the menu.** The workspace menu now has "Open another folder" and the bee game.
 - **A Brain you can take in at a glance.** The Brain opens on an Overview: the project, where it stands and what it
   learned most recently. The folders are one click away, under Files.
 - **File links that read like names.** In the chats, a file shows its folder and title, and the Brain's chat opens wider.
