@@ -8,19 +8,19 @@ One board for every idea, a clear next step, and an AI agent that does the work 
 </p>
 
 <p align="center">
-<a href="https://adalbueno.github.io/maybee/"><b>Website</b></a> ·
-<a href="https://github.com/adalbueno/maybee/releases/latest"><b>Latest release</b></a> ·
-<a href="https://www.skool.com/how-i-9301/plans"><b>Get Maybee</b></a>
+<a href="https://my.heymaybee.com"><b>Open Maybee</b></a> ·
+<a href="https://heymaybee.com"><b>Website</b></a> ·
+<a href="https://www.skool.com/how-i-9301/plans"><b>Get Premium</b></a>
 </p>
 
 <p align="center"><img src="docs/img/board-now.webp" alt="The Maybee board, with cards in Maybe, Next, Now and Done" width="900"></p>
 
 > [!WARNING]
-> **Maybee is in early access and not fully stable yet.** New versions come out often, things can change from one release to the next, and you may run into bugs. Your ideas are safe either way: they are plain Markdown files in your folder, and updates keep a backup in `.maybee/`. If something breaks, tell us in the How I community or [open an issue](https://github.com/adalbueno/maybee/issues).
+> **Maybee is in early access.** New versions come out often, things can change and you may run into bugs. Your ideas are safe either way: they are plain Markdown files in your folder. If something breaks, [open an issue](https://github.com/adalbueno/maybee/issues).
 
 ## What it is
 
-Maybee is a local app that turns ideas into things you actually finish. Every idea is a card on one board, every card in progress has one clear next step, and the AI assistant already on your computer (Claude Code or Codex) does that step with you, with one click.
+Maybee turns ideas into things you actually finish. It opens in your browser and works on a folder on your computer. Every idea is a card on one board, every card in progress has one clear next step, and the AI assistant already on your computer (Claude Code or Codex) does that step with you, with one click.
 
 It works for any idea you want to move from "maybe" to "done": a side project, a course, content, a product, a personal goal.
 
@@ -37,7 +37,7 @@ It works for any idea you want to move from "maybe" to "done": a side project, a
 
 ### The agent does the next step
 
-Click **Do the next step** on a card. Maybee hands the card to the AI assistant running in your terminal, which does the work (a draft, research, an outline, a file), links the result on the card and sets the next step. Things you do every day or week can run on their own as **routines**.
+Click **Do the next step** on a card. With Premium, Maybee hands the card to the AI assistant running in your terminal, which does the work (a draft, research, an outline, a file), links the result on the card and sets the next step. Things you do every day or week can run on their own as **routines**.
 
 <p align="center"><img src="docs/img/card-chat.webp" alt="A card open with its chat, where the agent reports what it did" width="900"></p>
 
@@ -49,39 +49,35 @@ The Inbox lists what the agent changed and made, one line per card, like mail. A
 
 ### Brain
 
-Next to the board, Maybee keeps what your project knows: your audience, your offer, your voice, the decisions you made and the people you work with. Browse it, search it, or ask it a question and it answers from your files, with links. The agent reads it before it writes anything, so drafts sound like you.
+Next to the board, Maybee keeps what your project knows: your audience, your offer, your voice, the decisions you made and the people you work with. Its Overview shows what changed most recently as cards, in the colour of their stage or kind, with their pictures, month by month. Search it, browse the folders under Files, or ask it a question and it answers from your files, with links.
 
-<p align="center"><img src="docs/img/brain.webp" alt="The Brain, with knowledge, decisions, people and work" width="900"></p>
+<p align="center"><img src="docs/img/brain.webp" alt="The Brain: the project and where it stands, then cards for what it learned most recently" width="900"></p>
 
 ## Private by design
 
-- **Runs on your computer.** There is no Maybee cloud and no Maybee account.
-- **Plain files you own.** Every idea and note is a Markdown file in your project folder, readable with or without Maybee.
-- **Only your plan is checked.** The one thing Maybee looks up online is your How I plan, on Skool. When the agent works on a card, your AI assistant reads it under its own terms.
+- **Your browser, your folder.** There is no Maybee cloud and no Maybee account.
+- **Plain files you own.** Every idea and note is a Markdown file in your folder, readable with or without Maybee.
+- **Only your plan is checked.** For Premium, the one thing Maybee looks up online is whether your subscription includes it, on Skool. When the agent works on a card, your AI assistant reads it under its own terms.
 
 ## Get Maybee
 
-Maybee comes with **[How I Premium](https://www.skool.com/how-i-9301/plans)**, the accountability club for solopreneurs. The full install steps are inside the community. In short:
+**The board is free.** Open [my.heymaybee.com](https://my.heymaybee.com) in Chrome, Edge or another browser built on Chrome, on a computer, and choose a folder. Nothing to install.
 
-1. Have an AI assistant that runs on your computer, such as [Claude Code](https://claude.com/claude-code) or Codex.
-2. Add the `maybee` skill to it from the [latest release](https://github.com/adalbueno/maybee/releases/latest) (`maybee.zip`).
-3. In your project folder, tell the assistant: **"Install Maybee in this workspace."**
+**The agent, the Inbox and the Brain are Maybee Premium** ([subscribe on Skool](https://www.skool.com/how-i-9301/plans)). To connect your agent:
 
-The assistant downloads the current release and installs everything under `.maybee/` in that folder. Nothing is installed globally, and Node.js is set up locally if you don't have it. On first start you sign in to Skool once, and Maybee opens in its own window.
-
-To update later, tell the assistant `/maybee update`. Your ideas and notes are never replaced by an update.
-
-**Requirements:** Linux or macOS (x64 or ARM), an installed Chromium-based browser (Chrome, Edge, Brave or Chromium), and Claude Code or Codex.
+1. Have Node.js and an AI assistant that runs on your computer, such as [Claude Code](https://claude.com/claude-code) or Codex.
+2. Open the assistant in the same folder you chose in Maybee.
+3. Follow the connection steps in the app. The [Maybee skill](https://heymaybee.com/skill) can help.
 
 ## For developers
 
 ```
-app/        the local app: Node server, web interface and agent scripts
+app/        the app: web interface, the hosted layer (remote/), agent scripts and the older local server
 skill/      bootstrap/ is the small skill people install; maybee/ ships inside the package
 release/    what goes into the package: manifest, start scripts, default workspace, migrations, what's new
 playbooks/  importable playbooks, published as separate playbook-<name>.zip files
 scripts/    build and test scripts
-docs/       the website, published by GitHub Pages
+docs/       the website, heymaybee.com
 ```
 
 **Run the tests**
@@ -90,24 +86,14 @@ docs/       the website, published by GitHub Pages
 for t in scripts/test-*.mjs; do node "$t"; done
 ```
 
-**Build a release locally**
+**Publish**
 
-```bash
-scripts/build-release.sh
-```
+Maybee at [my.heymaybee.com](https://my.heymaybee.com) and the website are deployed by Vercel from `main`: a push publishes. To record a version's notes (its section of `CHANGELOG.md`), push a `v1.x.y` tag.
 
-This writes to `dist/`: `maybee-package-<version>.zip` (the app), `maybee-<version>.zip` (the bootstrap skill), stable `maybee-package.zip` and `maybee.zip` aliases, and one `playbook-<name>.zip` per playbook. `node_modules`, app data and user files are left out.
+**The older local package**
 
-**Publish a release**
-
-Bump `version` in `release/manifest.json`, commit, then push a matching tag:
-
-```bash
-git tag v0.1.51 && git push origin v0.1.51
-```
-
-GitHub Actions checks that the tag matches the manifest, builds the archives and publishes the release. Because the stable aliases are attached to every release, `/releases/latest/download/maybee-package.zip` always points to the newest one.
+The `0.x` releases are a local app installed in a folder. `scripts/build-release.sh` builds it into `dist/`, and a `v0.x.y` tag matching `release/manifest.json` publishes it.
 
 ---
 
-<p align="center">Made by <a href="https://github.com/adalbueno">Adal Bueno</a> · Maybee comes with <a href="https://www.skool.com/how-i-9301/about">How I Premium</a></p>
+<p align="center">Made by <a href="https://github.com/adalbueno">Adal Bueno</a> · Maybee’s agent comes with <a href="https://www.skool.com/how-i-9301/plans">Maybee Premium</a></p>

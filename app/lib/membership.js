@@ -30,10 +30,10 @@ export function classify(state) {
   if (state.host && !/(^|\.)skool\.com$/i.test(state.host)) return { result: 'unreadable', details: `That page is not on Skool (${state.host}).` }
   if (!state.loggedIn) return { result: 'logged-out', details: 'The browser is not logged in to Skool.' }
   const m = state.member
-  if (!(m && m.groupId && m.groupId === state.groupId && m.approvedAt)) return { result: 'not-member', details: 'This Skool account is not a member of How I.' }
-  if (STAFF_ROLE.test(m.role || '')) return { result: 'member', role: m.role, details: `How I ${m.role}.` }
-  if (!ALLOWED_TIERS.includes(m.tier || '')) return { result: 'not-premium', tier: m.tier || 'free', details: `This account is in How I on the ${m.tier || 'free'} plan.` }
-  return { result: 'member', tier: m.tier, details: `How I ${m.tier}.` }
+  if (!(m && m.groupId && m.groupId === state.groupId && m.approvedAt)) return { result: 'not-member', details: 'This Skool account does not have Premium.' }
+  if (STAFF_ROLE.test(m.role || '')) return { result: 'member', role: m.role, details: `${m.role}.` }
+  if (!ALLOWED_TIERS.includes(m.tier || '')) return { result: 'not-premium', tier: m.tier || 'free', details: `This account is on the ${m.tier || 'free'} plan.` }
+  return { result: 'member', tier: m.tier, details: `${m.tier}.` }
 }
 
 export const membershipFile = base => path.join(base, '.maybee', 'membership.json')
@@ -60,12 +60,12 @@ export function decide(record, listener, now = Date.now()) {
   return 'unknown'
 }
 
-export const MEMBERS_ONLY = `Working with your agent in Maybee is a **Premium** feature, included with How I Premium and VIP. The board, the cards and your files stay free to use.\n\n[Get Premium](${JOIN_URL}), then send your message again.`
+export const MEMBERS_ONLY = `Working with your agent in Maybee is a **Premium** feature. The board, the cards and your files stay free to use.\n\n[Get Premium](${JOIN_URL}), then send your message again.`
 export const couldNotVerify = details => `I could not check your Premium membership${details ? `: ${details}` : '.'}\n\nSend your message again: if Maybee's Skool window opens, log in to Skool there. It is needed once; after that the check runs without a window.`
 
 // What the agent is told for a Verify membership request. `membership` and `status` are the commands to run.
 export function verifyInstructions(r, { membership, status }) {
-  return 'Check the owner\'s How I membership; Maybee sends you their requests once it is confirmed. First: ' + status + ' start ' + r.id + ' . ' +
+  return 'Check the owner\'s Premium membership; Maybee sends you their requests once it is confirmed. First: ' + status + ' start ' + r.id + ' . ' +
     'Open ' + SKOOL_PAGE + ' in the owner\'s own browser with your browser tool (Claude in Chrome for Claude Code), in a new tab: the owner is logged in to Skool there. ' +
     'When the page has loaded, run this JavaScript in it and take the string it returns: ' + SNIPPET + ' . ' +
     'Then run: ' + membership + ' ' + r.id + ' \'<the string>\' . It decides the result and answers the app; write no other reply and do not judge the result yourself. ' +

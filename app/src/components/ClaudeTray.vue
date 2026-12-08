@@ -102,7 +102,7 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
         <img :src="logo" alt="" :class="{ sway: checkingMember }" />
         <div>
           <b>{{ claude.membership === 'denied' ? 'A Premium feature' : claude.membership === 'failed' ? 'Membership not checked' : 'Checking your membership' }}</b>
-          <p v-if="claude.membership === 'denied'">Working with your agent in Maybee is a Premium feature, included with How I Premium and VIP. The board stays yours to use.</p>
+          <p v-if="claude.membership === 'denied'">Working with your agent in Maybee is a Premium feature. The board stays yours to use.</p>
           <p v-else-if="claude.membership === 'failed'">I couldn’t check your Premium membership. Ask me anything on a card to try again.</p>
           <p v-else-if="claude.membership === 'login-ready'">Log in to Skool once so I can see your Premium membership. Your requests wait until then.</p>
           <p v-else-if="claude.membership === 'login'">Log in to Skool in the window that opened. It closes by itself.</p>
@@ -129,7 +129,7 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
           <span class="connect-premium">Premium</span>
           <h4>Let’s connect your agent</h4>
           <p>I do the work with your AI assistant, right on your computer{{ folder ? ', in ' : '.' }}<b v-if="folder">{{ folder }}</b>{{ folder ? '.' : '' }} Your requests wait here until it’s on.</p>
-          <p class="connect-premium-note">Working with your agent is part of Premium, included with How I Premium and VIP. Your board stays free. <a href="https://heymaybee.com/#premium" target="_blank" rel="noopener">What’s Premium?</a></p>
+          <p class="connect-premium-note">Working with your agent is part of Premium. Your board stays free. <a href="https://heymaybee.com/#premium" target="_blank" rel="noopener">What’s Premium?</a></p>
         </div>
         <p class="connect-label">Which assistant do you use?</p>
         <div class="connect-chips" role="tablist">

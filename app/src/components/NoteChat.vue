@@ -224,7 +224,7 @@ function onDockKey(e) {
             <div v-else-if="!(showConnectNotice && i.status === 'pending') && state(i)" class="ai pending"><p>{{ state(i) }}</p></div>
           </template>
           <div v-if="showConnectNotice" class="ai agent-notice">
-            <p role="status">Your message is saved. Replies in this chat require a connected agent, included with How I Premium and VIP.</p>
+            <p role="status">Your message is saved. Replies in this chat require a connected agent, which is part of Premium.</p>
             <button type="button" @click="showAgentOptions">{{ needsPremium ? 'See Premium options' : 'Connect your agent' }}</button>
           </div>
         </div>

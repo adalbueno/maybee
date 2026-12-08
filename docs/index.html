@@ -3,11 +3,16 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Maybee · From maybe to done</title>
-<meta name="description" content="Maybee keeps every idea on one board and always shows you the next step. Free, in your browser, with your ideas in a folder on your computer. Connect your AI agent with How I Premium." />
-<meta property="og:title" content="Maybee · From maybe to done" />
-<meta property="og:description" content="Every idea on one board and a clear next step. Free, in your browser. Your AI agent does the work with How I Premium." />
-<meta property="og:image" content="img/board-now.webp" />
+<title>Maybee: idea board with an AI agent</title>
+<meta name="description" content="Save every idea, choose what to work on and always know the next step. A free kanban board in your browser, with an AI agent on Premium." />
+<link rel="canonical" href="https://heymaybee.com/" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://heymaybee.com/" />
+<meta property="og:title" content="Maybee: idea board with an AI agent" />
+<meta property="og:description" content="Save every idea, choose what to work on and always know the next step. A free kanban board in your browser, with an AI agent on Premium." />
+<meta property="og:image" content="https://heymaybee.com/img/board-now.webp" />
+<meta name="twitter:card" content="summary_large_image" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "Maybee", "url": "https://heymaybee.com/", "description": "Save every idea, choose what to work on and always know the next step. A free kanban board in your browser, with an AI agent on Premium.", "applicationCategory": "BusinessApplication", "operatingSystem": "Web browser (Chromium-based, desktop)", "image": "https://heymaybee.com/img/board-now.webp", "offers": {"@type": "Offer", "name": "Free board", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I start?", "acceptedAnswer": {"@type": "Answer", "text": "Open my.heymaybee.com and choose a folder. There is nothing to install."}}, {"@type": "Question", "name": "Which browsers work?", "acceptedAnswer": {"@type": "Answer", "text": "Chrome, Edge, Arc, Opera, Vivaldi and Brave on a computer. Brave needs one setting turned on. Safari, Firefox and phones are not supported."}}, {"@type": "Question", "name": "Where are my ideas stored?", "acceptedAnswer": {"@type": "Answer", "text": "On your computer, as Markdown files. With Premium, your AI assistant reads the cards it works on, under its own terms."}}, {"@type": "Question", "name": "How do I get Premium?", "acceptedAnswer": {"@type": "Answer", "text": "Subscribe on Skool: see the plans."}}, {"@type": "Question", "name": "What does the AI agent need?", "acceptedAnswer": {"@type": "Answer", "text": "Premium, Node.js, and Claude Code or Codex on your computer."}}, {"@type": "Question", "name": "Can I use more than one folder?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, with “Open another folder” in the workspace menu. Your agent has to be listening in that folder too."}}, {"@type": "Question", "name": "Is it only for business ideas?", "acceptedAnswer": {"@type": "Answer", "text": "No. Side projects, courses, content and personal goals all fit."}}, {"@type": "Question", "name": "What happens if I leave Premium?", "acceptedAnswer": {"@type": "Answer", "text": "The board stays free and your files stay yours. The agent stops, and the Inbox and Brain stay for up to seven days after the last membership check."}}]}]}</script>
 <link rel="icon" href="img/bee.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -48,7 +53,6 @@ nav .links a:hover { color: var(--accent); }
 h1 { margin: 10px auto 0; max-width: 820px; font-size: clamp(40px, 7vw, 76px); line-height: 1.02; letter-spacing: -.045em; font-weight: 800; }
 .lead { margin: 20px auto 0; max-width: 640px; font-size: clamp(17px, 2.2vw, 20px); line-height: 1.5; color: var(--text-2); }
 .ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
-.note { margin: 14px 0 0; font-size: 13.5px; color: var(--text-3); }
 .shot { margin: 56px auto 0; border-radius: 22px; overflow: hidden; box-shadow: 0 40px 120px #000a, 0 0 0 1px var(--line); background: var(--page); }
 .hero .shot { width: min(1040px, 100%); border-radius: 22px 22px 0 0; margin-bottom: -1px; }
 
@@ -65,9 +69,6 @@ h2 { margin: 10px 0 0; font-size: clamp(30px, 4.6vw, 48px); line-height: 1.08; l
 .pain b { display: block; margin-top: 10px; font-size: 17px; letter-spacing: -.01em; }
 .pain p { margin: 6px 0 0; font-size: 14.5px; color: var(--text-2); }
 
-.demo { margin: 44px auto 0; max-width: 1040px; }
-.demo video { display: block; width: 100%; height: auto; border-radius: 22px; background: #131210; box-shadow: 0 40px 120px #000a, 0 0 0 1px var(--line); }
-.demo figcaption { margin-top: 12px; text-align: center; font-size: 14px; color: var(--text-3); }
 /* the flow */
 .flow { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 36px; }
 .stage { display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 99px; background: var(--tile); border: 1px solid var(--line); font-weight: 700; }
@@ -104,21 +105,11 @@ h2 { margin: 10px 0 0; font-size: clamp(30px, 4.6vw, 48px); line-height: 1.08; l
 #brain .step li b, #inbox .step li b { color: var(--accent); font-weight: 700; }
 .privacy { background: var(--dark); }
 
-/* maybee -> how i */
-.bridge { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 18px; margin-top: 52px; }
-.side { padding: 30px; border-radius: 24px; background: var(--tile); border: 1px solid var(--line); }
-.side.howi { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 14%, transparent), var(--tile) 60%); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-.side small { font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.side h3 { margin: 8px 0 0; font-size: 26px; letter-spacing: -.03em; display: flex; align-items: center; gap: 10px; }
-.side h3 img { height: 30px; width: auto; }
-.side p { margin: 10px 0 0; color: var(--text-2); }
-.side ul { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; }
-.bridge .to { display: grid; place-items: center; font-size: 30px; color: var(--accent); font-weight: 800; }
 
-.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 56px; }
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 780px; margin: 56px auto 0; }
 .plan { display: flex; flex-direction: column; padding: 28px; border-radius: 24px; background: var(--tile); border: 1px solid var(--line); }
 .plan.best { background: var(--dark); border: 2px solid var(--accent); position: relative; }
-.plan.best::before { content: "Includes Maybee"; position: absolute; top: -13px; left: 28px; padding: 3px 12px; border-radius: 99px; background: var(--accent); color: var(--ink); font-size: 12px; font-weight: 800; }
+.plan.best::before { content: "With your agent"; position: absolute; top: -13px; left: 28px; padding: 3px 12px; border-radius: 99px; background: var(--accent); color: var(--ink); font-size: 12px; font-weight: 800; }
 .plan h4 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .plan > p { margin: 6px 0 0; font-size: 14.5px; color: var(--text-2); }
 .plan ul { margin: 18px 0 22px; padding: 0; list-style: none; display: grid; align-content: start; gap: 9px; font-size: 14.5px; flex: 1; }
@@ -155,8 +146,6 @@ footer a { color: var(--text-2); }
   .step, .step.flip { grid-template-columns: 1fr; gap: 28px; margin-top: 64px; }
   .step.flip .copy { order: 0; }
   .pains, .feats, .plans { grid-template-columns: 1fr; }
-  .bridge { grid-template-columns: 1fr; }
-  .bridge .to { transform: rotate(90deg); }
   nav .links { display: none; }
   nav .btn { margin-left: auto; }
   section { padding: 72px 0; }
@@ -171,7 +160,7 @@ footer a { color: var(--text-2); }
   <div class="wrap">
     <a class="brand" href="#top"><img src="img/bee.png" alt="" />Maybee</a>
     <div class="links">
-      <a href="#not-todo">Not a to-do list</a>
+      <a href="#not-todo">Why Maybee</a>
       <a href="#how">How it works</a>
       <a href="#privacy">Privacy</a>
       <a href="#premium">Premium</a>
@@ -185,14 +174,12 @@ footer a { color: var(--text-2); }
   <div class="glow" aria-hidden="true"></div>
   <div class="wrap">
     <img class="bee" src="img/bee.png" alt="Maybee, the bee" />
-    <p class="kicker">From maybe to done</p>
-    <h1>Your ideas, from a first thought to finished work.</h1>
-    <p class="lead">Capture an idea as soon as it comes to you. When you choose to work on it, give it one clear next step. The board is free, opens in your browser, and keeps your ideas in a folder you own.</p>
+    <h1>The idea board that helps you finish.</h1>
+    <p class="lead">Save every idea, choose what to work on, and always know the next step. Free in your browser.</p>
     <div class="ctas">
       <a class="btn" href="https://my.heymaybee.com">Open Maybee, it’s free</a>
       <a class="btn ghost" href="#how">See how it works</a>
     </div>
-    <p class="note">Free · Nothing to install · Your ideas stay in your own files</p>
     <div class="shot"><img src="img/board-now.webp" width="1800" height="1125" alt="The Maybee board with the Now column open: two cards, each with its next step and a Do the next step button" /></div>
   </div>
 </header>
@@ -200,15 +187,13 @@ footer a { color: var(--text-2); }
 <section class="problem" id="not-todo">
   <div class="wrap">
     <div class="sec-head reveal">
-      <p class="kicker">Why Maybee</p>
-      <h2>Maybee is not a to-do list.</h2>
-      <p>I know, it looks like one: cards, columns, a Done at the end. But a to-do list asks for a promise. The moment something is on it, you owe it. So the ideas that aren’t ready yet stay out, in a notes app, a chat, a doc from last month. Or they go on the list and sit there, as one more thing you haven’t done.</p>
-      <p>Maybee starts one step earlier, with the idea. Every idea is valid, and every idea has a place: <b>Maybe</b>. There it can wait, with no promise attached, until you decide what to do with it.</p>
+      <h2>More than a to-do list</h2>
+      <p>A to-do list is for what you already promised. Maybee starts earlier, with ideas you haven’t decided on yet.</p>
     </div>
     <div class="pains">
-      <div class="pain reveal"><span>🗂️</span><b>A place for every idea</b><p>Write it down the moment you think of it. In Maybe, nothing is a commitment yet, so nothing gets lost and nothing weighs on you.</p></div>
-      <div class="pain reveal"><span>🤔</span><b>One decision at a time</b><p>When you look at an idea, it gets one decision. No, and it goes to Not, with your reason. Yes, and it becomes a plan. Not yet, and it stays in Maybe.</p></div>
-      <div class="pain reveal"><span>✅</span><b>Made to finish</b><p>Maybee isn’t for collecting ideas. The ones you choose get a clear next step, every time, until they’re done.</p></div>
+      <div class="pain reveal"><span>🗂️</span><b>Keep every idea</b><p>Write it down in Maybe. No commitment.</p></div>
+      <div class="pain reveal"><span>🤔</span><b>Decide when you’re ready</b><p>Yes, not yet, or no.</p></div>
+      <div class="pain reveal"><span>✅</span><b>Finish what you choose</b><p>Each one gets a clear next step.</p></div>
     </div>
   </div>
 </section>
@@ -216,15 +201,9 @@ footer a { color: var(--text-2); }
 <section id="how">
   <div class="wrap">
     <div class="sec-head reveal">
-      <p class="kicker">How it works</p>
-      <h2>From Maybe to Done, one step at a time.</h2>
-      <p>Save ideas in Maybe, line up the ones you choose in Next, and focus on a clear next step in Now. Done shows you what you finished.</p>
+      <h2>How it works: Maybe, Next, Now, Done</h2>
+      <p>A simple kanban board for your ideas and projects.</p>
     </div>
-    <figure class="demo reveal">
-      <video controls playsinline preload="metadata" poster="video/maybee-how-it-works-poster.jpg" width="1920" height="1080">
-        <source src="video/maybee-how-it-works.mp4" type="video/mp4">
-      </video>
-    </figure>
     <div class="flow reveal" aria-label="Maybe, then Next, then Now, then Done">
       <span class="stage"><i style="background:var(--maybe)"></i>Maybe</span><span class="arrow">→</span>
       <span class="stage"><i style="background:var(--next)"></i>Next</span><span class="arrow">→</span>
@@ -235,12 +214,8 @@ footer a { color: var(--text-2); }
     <div class="step reveal">
       <div class="copy">
         <span class="tag"><i style="background:var(--maybe)"></i>Maybe</span>
-        <h3>Catch every idea in one place.</h3>
-        <p>Type it in the bar at the bottom and press Enter. It lands in Maybe, where nothing is a commitment yet.</p>
-        <ul>
-          <li>Rate an idea in a few taps and the best ones rise to the top</li>
-          <li>Ideas you decide against go to Not, with the reason why</li>
-        </ul>
+        <h3>Save an idea</h3>
+        <p>Type it and press Enter. It goes to Maybe.</p>
       </div>
       <div class="shot"><img src="img/board-maybe.webp" width="1800" height="1125" loading="lazy" alt="The Maybe column with six ideas sorted by priority" /></div>
     </div>
@@ -248,12 +223,8 @@ footer a { color: var(--text-2); }
     <div class="step flip reveal">
       <div class="copy">
         <span class="tag"><i style="background:var(--next)"></i>Next</span>
-        <h3>Choose what comes next.</h3>
-        <p>Pull a few ideas into Next. That’s your short list: what you will work on once there’s room.</p>
-        <ul>
-          <li>Drag cards to put them in order</li>
-          <li>Move a card with one click, back or forward</li>
-        </ul>
+        <h3>Choose what’s next</h3>
+        <p>Move a few ideas to Next. That’s your short list.</p>
       </div>
       <div class="shot"><img src="img/board-next.webp" width="1800" height="1125" loading="lazy" alt="The Next column with three cards" /></div>
     </div>
@@ -261,13 +232,8 @@ footer a { color: var(--text-2); }
     <div class="step reveal">
       <div class="copy">
         <span class="tag"><i style="background:var(--now)"></i>Now</span>
-        <h3>Always know the next step.</h3>
-        <p>Every card in Now has one clear next step, so you always know what to do today. When it’s done, Maybee helps you pick the one after.</p>
-        <ul>
-          <li>Only a couple of things in Now at a time</li>
-          <li>Open a card to see the whole note, its history and its settings, or let it fill the screen</li>
-          <li>With Premium, ask on the card and your agent does the step</li>
-        </ul>
+        <h3>Work on the next step</h3>
+        <p>Each card in Now says what to do today.</p>
       </div>
       <div class="shot"><img src="img/card-open.webp" width="1800" height="1125" loading="lazy" alt="A card opened next to the board, with Mark done and a chat to ask Maybee" /></div>
     </div>
@@ -275,8 +241,8 @@ footer a { color: var(--text-2); }
     <div class="step flip reveal">
       <div class="copy">
         <span class="tag"><i style="background:var(--done)"></i>Done</span>
-        <h3>Finish, and see it.</h3>
-        <p>Mark done and the bee celebrates. Done keeps everything you finished, so on a slow week you can see how far you came.</p>
+        <h3>See what you finished</h3>
+        <p>Done keeps everything you completed.</p>
       </div>
       <div class="shot"><img src="img/board-done.webp" width="1800" height="1125" loading="lazy" alt="The Done column with three finished cards" /></div>
     </div>
@@ -286,14 +252,13 @@ footer a { color: var(--text-2); }
 <section class="privacy" id="privacy">
   <div class="wrap">
     <div class="sec-head reveal">
-      <p class="kicker">Private by design</p>
-      <h2>Your ideas live on your computer. Not in our cloud.</h2>
-      <p>There is no Maybee cloud and no Maybee account. Maybee opens in your browser and works on a folder on your machine, and it stays yours.</p>
+      <h2>Your ideas stay on your computer</h2>
+      <p>No Maybee account and no Maybee cloud.</p>
     </div>
     <div class="feats">
-      <div class="feat reveal"><span>💻</span><b>Your browser, your folder</b><p>Maybee opens a folder on your computer, in a browser built on Chrome, and reads and writes it right there. Your board and notes never go to a Maybee server, because there isn’t one.</p></div>
-      <div class="feat reveal"><span>📄</span><b>Plain files you own</b><p>Every idea and note is a Markdown file in a folder you choose. Open it in any editor, back it up, sync it, or take it with you.</p></div>
-      <div class="feat reveal"><span>🔑</span><b>Only your plan is checked</b><p>For Premium, the one thing Maybee looks up is whether you’re on How I Premium or VIP, on Skool, in your own browser. Your password and e-mail are not stored.</p></div>
+      <div class="feat reveal"><span>💻</span><b>Your folder</b><p>Maybee runs in your browser and saves to a folder you choose.</p></div>
+      <div class="feat reveal"><span>📄</span><b>Markdown files</b><p>Open, back up or sync them with any tool.</p></div>
+      <div class="feat reveal"><span>🔑</span><b>Only your plan is checked</b><p>Premium is confirmed on Skool, in your browser. Your password and e-mail are not stored.</p></div>
     </div>
   </div>
 </section>
@@ -302,18 +267,17 @@ footer a { color: var(--text-2); }
   <span id="agent"></span>
   <div class="wrap">
     <div class="sec-head reveal">
-      <p class="kicker">Premium</p>
-      <h2>Click <span style="color:var(--accent)">Do the next step</span>. Your agent does the work with you.</h2>
-      <p>Connect Claude Code or Codex on your computer. Maybee sends the next step from the card to your agent, and the agent leaves its reply and any files it made on the card for you to review. Included with How I Premium and VIP, along with Inbox and Brain.</p>
+      <h2>An AI agent that does the <span style="color:var(--accent)">next step</span></h2>
+      <p>Connect Claude Code or Codex. Click once, and the work lands on the card for you to review. Part of Premium.</p>
     </div>
     <figure class="agent-shot reveal">
       <div class="shot"><img src="img/card-chat.webp" width="1800" height="1125" loading="lazy" alt="A card after Do the next step: the agent's reply in the card's chat, the two files it wrote linked on the card, and a new next step" /></div>
-      <figcaption><b>A real run.</b> One click on “Do the next step”: the agent wrote the welcome email and issue #1, linked both files on the card, and set the next step.</figcaption>
+      <figcaption>One click: two drafts written, linked on the card, next step set.</figcaption>
     </figure>
     <div class="feats">
-      <div class="feat reveal"><span>⚡</span><b>One click per step</b><p>Drafts, research, outlines, files: the agent works on the step on the card and tells you when it’s ready.</p><span class="demo-btn">Do the next step</span></div>
-      <div class="feat reveal"><span>🔁</span><b>Schedule recurring work</b><p>Set a routine for work you repeat. It can run automatically while Maybee is open and your agent is connected.</p></div>
-      <div class="feat reveal"><span>💬</span><b>A chat on every card</b><p>Ask a follow-up where the work is happening. Attach a PDF or screenshot to give your agent more context.</p></div>
+      <div class="feat reveal"><span>⚡</span><b>One click per step</b><p>Drafts, research, outlines and files.</p><span class="demo-btn">Do the next step</span></div>
+      <div class="feat reveal"><span>🔁</span><b>Routines</b><p>Recurring work runs while Maybee is open and your agent is connected.</p></div>
+      <div class="feat reveal"><span>💬</span><b>A chat on every card</b><p>Ask a follow-up or attach a file.</p></div>
     </div>
     <div class="ctas reveal" style="justify-content:center;margin-top:36px"><a class="btn" href="https://www.skool.com/how-i-9301/plans">Get Premium</a></div>
   </div>
@@ -323,9 +287,9 @@ footer a { color: var(--text-2); }
   <div class="wrap">
     <div class="step reveal" style="margin-top:0">
       <div class="copy">
-        <p class="kicker">Premium · Your inbox</p>
-        <h3 style="font-size:clamp(30px,4.6vw,48px);letter-spacing:-.04em">Check in on work across cards.</h3>
-        <p>The Inbox lists what your agent changed and made, one line per card, like mail. When a card is waiting for your answer or approval, it says <b>Needs you</b>, on the board and in the Inbox.</p>
+        <p class="kicker">Premium</p>
+        <h2>Inbox: what your agent did</h2>
+        <p>One line per card. <b>Needs you</b> shows what is waiting for your answer.</p>
       </div>
       <div class="shot"><img src="img/inbox.webp" width="1389" height="868" loading="lazy" alt="The Inbox: one line per card with what the agent did, two of them marked Needs you" /></div>
     </div>
@@ -336,63 +300,35 @@ footer a { color: var(--text-2); }
   <div class="wrap">
     <div class="step reveal" style="margin-top:0">
       <div class="copy">
-        <p class="kicker">Premium · Brain</p>
-        <h3 style="font-size:clamp(30px,4.6vw,48px);letter-spacing:-.04em">Give your agent the context it needs.</h3>
-        <p>Keep track of who you’re building for, how you want to sound, and what you’ve already decided. Your agent can use that context when it drafts something or picks up work you started earlier.</p>
-        <p>Search your project notes and past work, or ask your agent a question like “What did we decide about the workshop?” It can answer from your notes and link you back to them.</p>
+        <p class="kicker">Premium</p>
+        <h2>Brain: what your project knows</h2>
+        <p>Your notes, decisions and work as visual cards. Search them, or ask a question and get an answer with links.</p>
       </div>
-      <div class="shot"><img src="img/brain.webp" width="1800" height="1125" loading="lazy" alt="The Brain: the project, its state and its dashboard on top, then the folders: cards, knowledge, work, people, decisions" /></div>
+      <div class="shot"><img src="img/brain.webp" width="1800" height="1125" loading="lazy" alt="The Brain: the project and where it stands on top, then colourful cards for what it learned most recently" /></div>
     </div>
   </div>
 </section>
 
-<section id="howi">
+<section id="plans">
   <div class="wrap">
     <div class="sec-head reveal">
-      <p class="kicker">Maybee → How I</p>
-      <h2>Maybee helps you do the work. How I makes sure you finish.</h2>
-      <p>Tools alone don’t keep you going. People do. That’s why Maybee’s agent comes with How I Premium, the accountability club for solopreneurs.</p>
+      <h2>Free board. Premium agent.</h2>
     </div>
-    <div class="bridge reveal">
-      <div class="side">
-        <small>The tool</small>
-        <h3><img src="img/bee.png" alt="" />Maybee</h3>
-        <p>Your ideas on one board, the next step always clear, and an agent that works on it with you.</p>
-        <ul>
-          <li>🗂️ Every idea on one board, from maybe to done</li>
-          <li>👣 Always a clear next step</li>
-          <li>⚡ An agent that does the step with one click</li>
-        </ul>
-      </div>
-      <div class="to" aria-hidden="true">→</div>
-      <div class="side howi">
-        <small>The people</small>
-        <h3>How I</h3>
-        <p>Solopreneurs building too, who see your next move, challenge it and celebrate when it’s done.</p>
-        <ul>
-          <li>💬 Honest feedback from people, not only AI</li>
-          <li>🌍 Fresh eyes from other fields</li>
-          <li>🫶 Accountability without guilt or shame</li>
-        </ul>
-      </div>
-    </div>
-
     <div class="plans">
       <div class="plan reveal">
         <h4>Free</h4>
-        <p>Join the club.</p>
+        <p>Your board.</p>
         <ul>
-          <li>Access to the accountability club</li>
-          <li>Honest feedback from people, not only AI</li>
-          <li>People who celebrate your wins</li>
-          <li>Maybee board (free for everyone)</li>
+          <li>Every idea on one board, from maybe to done</li>
+          <li>A clear next step on every card in progress</li>
+          <li>Your ideas as plain files in your own folder</li>
           <li class="muted">Maybee’s agent, Inbox and Brain</li>
         </ul>
-        <a class="btn ghost" href="https://www.skool.com/how-i-9301/about">Join for free</a>
+        <a class="btn ghost" href="https://my.heymaybee.com">Open Maybee</a>
       </div>
       <div class="plan best reveal">
         <h4>Premium</h4>
-        <p>The club plus Maybee.</p>
+        <p>The board plus your agent.</p>
         <ul>
           <li>Everything in Free</li>
           <li>Maybee’s agent: it does the next step on your cards with one click</li>
@@ -401,28 +337,6 @@ footer a { color: var(--text-2); }
         </ul>
         <a class="btn" href="https://www.skool.com/how-i-9301/plans">Get Premium</a>
       </div>
-      <div class="plan reveal">
-        <h4>VIP</h4>
-        <p>Premium plus a person in your corner.</p>
-        <ul>
-          <li>Everything in Premium</li>
-          <li>Monthly 1-1 accountability call with Adal</li>
-          <li>Async support between calls</li>
-        </ul>
-        <a class="btn ghost" href="https://www.skool.com/how-i-9301/plans">Get VIP</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="why">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <p class="kicker">Why I made Maybee</p>
-      <h2>I have a lot of ideas. A lot, really.</h2>
-      <p>Before Maybee I used Notion, and then Obsidian. I love Obsidian, it was a big inspiration for me, but I missed seeing how the things I was doing were moving.</p>
-      <p>So I made a place where every idea is valid and can wait in Maybe, and where the ones I choose move, step by step, until they’re done. Maybee isn’t a tool to collect ideas. It’s a tool to finish them.</p>
-      <p>I’m building it in public, together with the community I’m building, How I. If you try it, I’d love to know how it goes. ✌️ Adal</p>
     </div>
   </div>
 </section>
@@ -430,17 +344,17 @@ footer a { color: var(--text-2); }
 <section class="problem" id="faq">
   <div class="wrap">
     <div class="sec-head reveal">
-      <p class="kicker">Questions</p>
-      <h2>Good to know</h2>
+      <h2>Questions</h2>
     </div>
     <div class="faq">
-      <details class="reveal"><summary>How do I start?</summary><p>Open <a href="https://my.heymaybee.com">my.heymaybee.com</a> in Chrome, Edge or another browser built on Chrome, and choose a folder on your computer. That’s it: the board is free, and an empty folder gets a short tour. To connect your AI agent, join How I on Premium or VIP.</p></details>
-      <details class="reveal"><summary>Which browsers work?</summary><p>Browsers built on Chrome, on a computer: Chrome, Edge, Arc, Opera, Vivaldi and Brave. They’re the ones that let a website work in a folder of yours. In Brave, turn on one setting first: Maybee shows you how. Safari, Firefox and phones don’t let a website do this.</p></details>
-      <details class="reveal"><summary>Where are my ideas stored?</summary><p>On your computer, as plain text files in a folder you own. Maybee opens in your browser but reads and writes that folder right there: nothing is uploaded. With Premium, your AI assistant reads the cards it works on, under its own terms.</p></details>
-      <details class="reveal"><summary>What does the agent need?</summary><p>You need How I Premium or VIP, Node.js, and Claude Code or Codex on your computer. Open the assistant in the same folder you chose in Maybee and follow the connection steps. The <a href="/skill">Maybee skill</a> can help you connect.</p></details>
-      <details class="reveal"><summary>Isn’t it just a to-do list?</summary><p>No, and on purpose. A to-do list holds things you already promised to do. Maybee holds ideas first, with no promise attached, and helps you decide which ones become plans. Only those get a next step and a place in Now.</p></details>
-      <details class="reveal"><summary>Is it only for business ideas?</summary><p>No. Anything you want to move from “maybe” to “done” fits: a side project, a course, content, a personal goal.</p></details>
-      <details class="reveal"><summary>What happens if I leave Premium?</summary><p>Your board stays free, and your notes are still in your folder. The agent requires an eligible How I membership. Inbox and Brain remain available for up to seven days after your last successful membership check.</p></details>
+      <details class="reveal"><summary>How do I start?</summary><p>Open <a href="https://my.heymaybee.com">my.heymaybee.com</a> and choose a folder. There is nothing to install.</p></details>
+      <details class="reveal"><summary>Which browsers work?</summary><p>Chrome, Edge, Arc, Opera, Vivaldi and Brave on a computer. Brave needs one setting turned on. Safari, Firefox and phones are not supported.</p></details>
+      <details class="reveal"><summary>Where are my ideas stored?</summary><p>On your computer, as Markdown files. With Premium, your AI assistant reads the cards it works on, under its own terms.</p></details>
+      <details class="reveal"><summary>How do I get Premium?</summary><p>Subscribe on Skool: <a href="https://www.skool.com/how-i-9301/plans">see the plans</a>.</p></details>
+      <details class="reveal"><summary>What does the AI agent need?</summary><p>Premium, Node.js, and Claude Code or Codex on your computer.</p></details>
+      <details class="reveal"><summary>Can I use more than one folder?</summary><p>Yes, with “Open another folder” in the workspace menu. Your agent has to be listening in that folder too.</p></details>
+      <details class="reveal"><summary>Is it only for business ideas?</summary><p>No. Side projects, courses, content and personal goals all fit.</p></details>
+      <details class="reveal"><summary>What happens if I leave Premium?</summary><p>The board stays free and your files stay yours. The agent stops, and the Inbox and Brain stay for up to seven days after the last membership check.</p></details>
     </div>
   </div>
 </section>
@@ -450,13 +364,11 @@ footer a { color: var(--text-2); }
   <div class="wrap">
     <img class="bee" src="img/bee.png" alt="" />
     <h2>Turn your maybes into done.</h2>
-    <p class="lead">A free board in your browser. Your agent, with How I Premium.</p>
     <div class="ctas"><a class="btn" href="https://my.heymaybee.com">Open Maybee, it’s free</a><a class="btn ghost" href="https://www.skool.com/how-i-9301/plans">Get Premium</a></div>
-    <p class="note">Nothing to install · Your files stay yours</p>
   </div>
 </section>
 
-<footer>Made by <a href="https://www.skool.com/how-i-9301/about">Adal Bueno</a> · Maybee’s agent comes with How I Premium</footer>
+<footer>Made by <a href="https://github.com/adalbueno">Adal Bueno</a></footer>
 
 <script>
   // fade sections in as they scroll into view; without IntersectionObserver everything simply shows

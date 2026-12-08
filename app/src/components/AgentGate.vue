@@ -84,27 +84,27 @@ const NOTICE = {
       <template v-else-if="mode === 'login-ready'">
         <h2>One quick check</h2>
         <p>Working with your agent in Maybee is a <b>Premium</b> feature. Log in to Skool once so I can see your Premium membership.</p>
-        <p class="gate-note">I’ll open How I on Skool. Log in there if it asks, and the window closes by itself. Next time I check quietly, without asking.</p>
+        <p class="gate-note">I’ll open Skool. Log in there if it asks, and the window closes by itself. Next time I check quietly, without asking.</p>
         <button class="gate-go" :disabled="starting" @click="logIn">{{ starting ? 'Opening Skool…' : 'Log in to Skool' }}</button>
         <button class="gate-later" @click="dismissed = true">Not now</button>
       </template>
 
       <template v-else-if="mode === 'login'">
         <h2>Log in to Skool</h2>
-        <p>Use the How I window that just opened. If it asks, log in; it closes by itself as soon as I see your membership.</p>
+        <p>Use the Skool window that just opened. If it asks, log in; it closes by itself as soon as I see your membership.</p>
         <span class="gate-dots"><i></i><i></i><i></i></span>
       </template>
 
       <template v-else-if="mode === 'switching'">
         <h2>Log in with your member account</h2>
-        <p>In the Skool window, log in with the account that has <b>Premium</b> (How I Premium or VIP). If another account is open there, log out first. Then close the window.</p>
+        <p>In the Skool window, log in with the account that has <b>Premium</b>. If another account is open there, log out first. Then close the window.</p>
         <span class="gate-dots"><i></i><i></i><i></i></span>
       </template>
 
       <template v-else-if="mode === 'denied'">
         <span class="gate-eyebrow">Premium feature</span>
         <h2>Let your agent do the work</h2>
-        <p>{{ name }} is connected. Working with it in Maybee is a <b>Premium</b> feature, included with How I Premium and VIP. With Premium, your agent:</p>
+        <p>{{ name }} is connected. Working with it in Maybee is a <b>Premium</b> feature. With Premium, your agent:</p>
         <ul class="gate-brings">
           <li v-for="[title, text] in BRINGS" :key="title"><span>✓</span><div><b>{{ title }}</b><small>{{ text }}</small></div></li>
         </ul>
@@ -117,7 +117,7 @@ const NOTICE = {
       <template v-else-if="mode === 'feature'">
         <span class="gate-eyebrow">Premium feature</span>
         <h2>{{ (FEATURE[feature] || FEATURE.inbox).title }}</h2>
-        <p>{{ (FEATURE[feature] || FEATURE.inbox).text }} It comes with <b>Premium</b>, included with How I Premium and VIP, together with your agent:</p>
+        <p>{{ (FEATURE[feature] || FEATURE.inbox).text }} It comes with <b>Premium</b>, together with your agent:</p>
         <ul class="gate-brings">
           <li v-for="[title, text] in BRINGS" :key="title"><span>✓</span><div><b>{{ title }}</b><small>{{ text }}</small></div></li>
         </ul>

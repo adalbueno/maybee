@@ -1,8 +1,8 @@
 <script setup>
-// The Inbox, like mail: one line per card, like a thread: the card (the sender, in its column's colour), how many things
-// arrived from it (what the agent changed on it, the files it put there), the latest one and the others, and when.
-// Unread threads are bold and on top. A card that waits for the owner carries a "Needs you" label: what it waits for
-// lives on the card, not here. A line opens the card and counts the thread as seen. Every file change is in the Brain.
+// The Inbox, like mail: one line per card. First the card, behind its column's badge; then the latest thing
+// that arrived from it, only when there is room; then when. Unread lines are bold and on top. A card that waits for the
+// owner carries a "Needs you" label: what it waits for lives on the card, not here. A line opens the card, where
+// everything that arrived is, and counts it as seen. Every file change is in the Brain.
 import { ref, computed } from 'vue'
 import NoteChat from './NoteChat.vue'
 const props = defineProps({ data: Object, activePath: String })
@@ -67,12 +67,13 @@ const empty = computed(() => q.value.trim() ? 'Nothing matches. Press Enter to a
       </span>
     </header>
     <div class="ibx-list">
-      <div v-for="t in threads" :key="t.key" class="ibx-row" :class="{ unread: t.unread, active: activePath && activePath === t.card }" role="button" tabindex="0" :title="t.card ? 'Open the card' : t.items[0].file" @click="openThread(t)" @keydown.enter.self="openThread(t)">
-        <i class="ibx-dot" :class="{ off: !t.unread }"></i>
-        <span class="ibx-from">
-          <em v-if="t.stage" class="ibx-tag" :style="{ '--c': stageColor(t.stage) }" :title="'The card is in ' + STAGES[t.stage][0]">{{ STAGES[t.stage][0] }}</em><span class="ibx-name">{{ t.title }}</span><em v-if="t.items.length > 1" class="ibx-n">{{ t.items.length }}</em>
+      <div v-for="t in threads" :key="t.key" class="ibx-row" :class="{ unread: t.unread, active: activePath && activePath === t.card }" :style="{ '--c': stageColor(t.stage) }" role="button" tabindex="0" :title="t.card ? 'Open the card' : t.items[0].file" @click="openThread(t)" @keydown.enter.self="openThread(t)">
+        <em v-if="t.stage" class="ibx-tag" :title="'The card is in ' + STAGES[t.stage][0]">{{ STAGES[t.stage][0] }}</em>
+        <em v-if="t.waiting" class="ibx-needs" :title="t.waiting">Needs you</em>
+        <span class="ibx-text">
+          <b class="ibx-name">{{ t.title }}</b>
+          <span class="ibx-latest">{{ subject(t.items[0]) }}</span>
         </span>
-        <span class="ibx-subject"><em v-if="t.waiting" class="ibx-needs" :title="t.waiting">Needs you</em><b>{{ subject(t.items[0]) }}</b><span v-if="t.items.length > 1" class="ibx-more">{{ t.items.slice(1).map(subject).join(' · ') }}</span></span>
         <span class="ibx-time">{{ when(t.time) }}</span>
       </div>
     </div>
@@ -97,29 +98,23 @@ const empty = computed(() => q.value.trim() ? 'Nothing matches. Press Enter to a
 .ibx-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 /* a mail list: white lines on the big card */
 .ibx-list { display: flex; flex-direction: column; gap: 6px; }
-.ibx-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 18px 13px 12px; background: var(--card-hi); border-radius: 16px; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: box-shadow .15s, transform .15s; }
+.ibx-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 18px 13px 14px; background: var(--card-hi); border-radius: 16px; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: box-shadow .15s, transform .15s; }
 .ibx-row:hover { box-shadow: 0 6px 22px rgba(0, 0, 0, .08); transform: translateY(-1px); }
-.ibx-row.active { box-shadow: 0 0 0 2px var(--ink); }
-.ibx-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c, #f5a50b); }
-.ibx-dot.off { background: transparent; }
-.ibx-from { flex: 0 0 min(320px, 34%); min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ibx-from:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.ibx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ibx-n { flex: none; font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink-3); }
-.ibx-more { min-width: 0; font-size: 13.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ibx-subject b { flex: none; max-width: 60%; }
-.ibx-tag { flex: none; width: 74px; box-sizing: border-box; padding: 3px 0; border-radius: 99px; text-align: center; font-style: normal; font-size: 11px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; color: color-mix(in srgb, var(--c), #000 45%); background: color-mix(in srgb, var(--c) 18%, #fff); }
-.ibx-subject { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; }
-.ibx-subject b { font-size: 14.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
-/* read and unread, like mail: read lines are lighter and sit back a little; unread ones are bold, dark, with the dot */
+/* one line high: when what is left beside the card's name is too narrow, the second text wraps below and is cut off */
+.ibx-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; height: 21px; line-height: 21px; overflow: hidden; }
+.ibx-name, .ibx-latest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ibx-name { flex: 0 1 auto; max-width: 100%; font-size: 14.5px; letter-spacing: -.01em; }
+.ibx-latest { flex: 1 1 240px; min-width: 0; font-size: 13.5px; color: var(--ink-3); }
+/* read and unread, like mail: read lines are lighter and sit back a little; unread ones are bold and dark */
 .ibx-row:not(.unread) { background: color-mix(in srgb, var(--card-hi) 55%, transparent); box-shadow: none; }
-.ibx-row:not(.unread) .ibx-from, .ibx-row:not(.unread) .ibx-subject b { font-weight: 450; color: var(--ink-2); }
-.ibx-row.unread .ibx-from, .ibx-row.unread .ibx-subject b { color: var(--ink); font-weight: 750; }
+.ibx-row:not(.unread) .ibx-name { font-weight: 500; color: var(--ink-2); }
+.ibx-row.unread .ibx-name { color: var(--ink); font-weight: 750; }
+.ibx-row.unread .ibx-latest { color: var(--ink-2); }
 .ibx-row.unread .ibx-time { color: var(--ink); font-weight: 700; }
-/* the open card's thread stays marked, read or not */
+/* the open card's line stays marked, read or not */
 .ibx-row.active, .ibx-row.active:not(.unread) { background: var(--card-hi); box-shadow: 0 0 0 2px var(--ink); }
-.ibx-needs { flex: none; align-self: center; padding: 3px 9px; border-radius: 99px; font-style: normal; font-size: 11px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; background: var(--accent); color: var(--ink); }
+.ibx-tag { flex: none; width: 74px; box-sizing: border-box; padding: 3px 0; border-radius: 99px; text-align: center; font-style: normal; font-size: 11px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; color: color-mix(in srgb, var(--c), #000 45%); background: color-mix(in srgb, var(--c) 18%, #fff); }
+.ibx-needs { flex: none; padding: 3px 9px; border-radius: 99px; font-style: normal; font-size: 11px; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; background: var(--accent); color: var(--ink); }
 .ibx-time { flex: none; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
 .ibx-empty { margin: 18px 6px 4px; font-size: 13.5px; color: var(--ink-3); }
-@media (max-width: 700px) { .ibx-from { display: none; } }
 </style>

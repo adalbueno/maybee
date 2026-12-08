@@ -336,7 +336,7 @@ function openMaybeeAfterAccess() {
 
 async function verifyAccess(body = {}) {
   if (ACCESS_MODE === 'agent-browser') {
-    if (body.reason === 'scheduled-6-hour-renewal') expireAccess('A fresh How I membership check is required for this session.')
+    if (body.reason === 'scheduled-6-hour-renewal') expireAccess('A fresh membership check is required for this session.')
     return {
       ...accessStatus(),
       waitingForBrowser: true,
@@ -413,7 +413,7 @@ function confirmAgentBrowser(body = {}) {
   if (ACCESS_MODE !== 'agent-browser') return { ...accessStatus(), details: 'Agent-browser verification is disabled for this session.' }
   if (String(body.challenge || '') !== accessChallenge) return { ...accessStatus(), details: 'This browser verification request has expired. Start a new Maybee session.' }
   if (!member || !isHowI || looksLoggedOut || !hasMemberControl) {
-    accessSession = { ...accessSession, valid: false, member: false, checkedAt: Date.now(), expiresAt: Date.now(), method: 'agent-browser', details: 'The available browser did not confirm access to the How I community.' }
+    accessSession = { ...accessSession, valid: false, member: false, checkedAt: Date.now(), expiresAt: Date.now(), method: 'agent-browser', details: 'The available browser did not confirm your membership.' }
     saveAccessSession({ type: 'access-denied', method: 'agent-browser', reason: 'browser evidence did not confirm membership' })
     return accessStatus()
   }

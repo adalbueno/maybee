@@ -53,10 +53,10 @@ const looksLikeAuthPage = url => /\/(login|sign-?in|signup|sign-?up|auth)(\/|\?|
 function resultFor(state, lastUrl) {
   const m = state.member
   const isMember = !!(m && m.groupId && m.groupId === state.groupId && m.approvedAt)
-  if (!isMember) return { state: 'not-member', member: null, details: 'You are logged in to Skool, but this account is not a member of the How I community.', url: lastUrl }
+  if (!isMember) return { state: 'not-member', member: null, details: 'You are logged in to Skool, but this account does not have Premium.', url: lastUrl }
   const staff = STAFF_ROLE.test(m.role || '')
   if (!staff && !ALLOWED_TIERS.includes(m.tier || '')) {
-    return { state: 'not-premium', member: null, details: `This account is in How I on the ${m.tier || 'free'} plan. Maybee comes with How I Premium.`, url: lastUrl }
+    return { state: 'not-premium', member: null, details: `This account is on the ${m.tier || 'free'} plan. Maybee comes with Premium.`, url: lastUrl }
   }
   return { state: 'member', member: m, details: `Membership confirmed at ${lastUrl} (${staff ? 'role: ' + m.role : 'plan: ' + m.tier}).`, url: lastUrl }
 }

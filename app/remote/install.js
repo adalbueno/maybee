@@ -62,7 +62,7 @@ The listener follows the workspace open in the app (\`.maybee/active-workspace.j
 
 ## The first request: Verify membership
 
-Connecting an agent to Maybee is for How I Premium and VIP members. When a session connects, the listener checks the membership itself, with the owner's Chrome hidden (a window opens only when the owner has to log in to Skool). The owner's requests wait until it is done. Only on a machine without Chrome, Edge or Chromium does a **Verify membership** request reach you: open the How I page on Skool with your browser tool, run the short script the request gives you, and pass what it returns to \`.maybee/agent/membership.js\`. The script reads only the membership (plan and role), never the owner's name or e-mail. Do not decide the result yourself.
+Connecting an agent to Maybee is for Premium members. When a session connects, the listener checks the membership itself, with the owner's Chrome hidden (a window opens only when the owner has to log in to Skool). The owner's requests wait until it is done. Only on a machine without Chrome, Edge or Chromium does a **Verify membership** request reach you: open the Skool page on Skool with your browser tool, run the short script the request gives you, and pass what it returns to \`.maybee/agent/membership.js\`. The script reads only the membership (plan and role), never the owner's name or e-mail. Do not decide the result yourself.
 
 ## Rules
 

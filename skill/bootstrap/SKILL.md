@@ -35,7 +35,7 @@ Once the listener runs, tell the owner, with the link: "Open https://my.heymaybe
 
 ## 4. While it runs
 
-- **The Premium check comes first and by itself.** On a new session, the listener checks the owner's How I membership with their Chrome (hidden; a window opens only if they have to log in to Skool, after they press the button in the app). Until it is confirmed no request reaches you: that is expected, nothing to do.
+- **The Premium check comes first and by itself.** On a new session, the listener checks the owner's Premium membership with their Chrome (hidden; a window opens only if they have to log in to Skool, after they press the button in the app). Until it is confirmed no request reaches you: that is expected, nothing to do.
 - **Each request says what to do.** Follow the instructions that come with it, mark it as running with the command it gives, and answer with its reply command; the app shows your answer in the card's chat.
 - **The rules:** anything that goes outside the project (publishing, sending messages, buying) waits for the owner's explicit OK in the chat. Moving a card to Next or Now is the owner's call; to Done after finishing what was asked is fine. Every change gets a line in the workspace's `logs/CHANGELOG.md`: `- YYYY-MM-DD HH:MM: what changed (path)`.
 - **A task that needs a browser:** use a browser extension the owner has, such as Claude in Chrome. Do not install browser automation on your own.

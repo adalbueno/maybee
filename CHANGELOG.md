@@ -5,6 +5,8 @@ under **Unreleased**; when a version is tagged, that section becomes the version
 
 ## Unreleased
 
+- **Just Premium.** The app, the website and the first card now call it Premium; you still subscribe on Skool.
+- **A calmer Inbox.** Each line is the card and its stage, then the latest thing only when there is room, and when.
 - **Search filters what you are looking at.** On the Overview it shows everything that matches as cards,
   logs, archive and pictures too; in Files, the folders and files.
 - **The Brain keeps going.** Scroll the Overview and everything it remembers follows, month by month.

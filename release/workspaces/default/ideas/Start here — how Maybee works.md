@@ -70,10 +70,10 @@ Start typing and the same spot turns into **Send**, so you can always ask for so
 The top bar has three places:
 
 - [**Workspace**](maybee:go/workspace): the board.
-- [**Inbox**](maybee:go/inbox): what Maybee made for you, like mail. **Needs you** holds what waits for your OK; **For you** holds what Maybee made, one line per card, bold until you open it. It has its own chat, so you can answer or approve without leaving it.
-- [**Brain**](maybee:go/brain): all your files. Your project, its state and its dashboard sit on top, the folders below. Type to search; press Enter to ask a question, and Maybee answers from your files, with links. Tell it what changed ("I now work with schools too") and it updates your goal, audience or voice in the right file. You can also move, rename and delete files here, and every link to them is fixed.
+- [**Inbox**](maybee:go/inbox): what Maybee made for you, like mail, one line per card, bold until you open it. A card waiting for your OK says **Needs you**. It has its own chat, so you can answer or approve without leaving it.
+- [**Brain**](maybee:go/brain): all your files. The Overview shows your project, where it stands and what changed most recently; Files has the folders. Type to search; press Enter to ask a question, and Maybee answers from your files, with links. Tell it what changed ("I now work with schools too") and it updates your goal, audience or voice in the right file. You can also move, rename and delete files here, and every link to them is fixed.
 
-Community: [**How I on Skool**](https://www.skool.com/how-i-9301)
+Premium: [**plans on Skool**](https://www.skool.com/how-i-9301/plans)
 
 ## Inside a card
 

@@ -40,7 +40,7 @@ async function browserEndpoint() {
   }
   const res = await fetch(url + '/api/browser', { signal: AbortSignal.timeout(60000) }).catch(() => null)
   if (!res) fail('Maybee did not answer.')
-  if (res.status === 403) fail('Maybee is locked: the How I membership check has not passed yet, so its browser is not available.')
+  if (res.status === 403) fail('Maybee is locked: the membership check has not passed yet, so its browser is not available.')
   const out = await res.json().catch(() => ({}))
   if (!res.ok || !out.endpoint) fail(out.error || 'Maybee could not give its browser.')
   return out.endpoint

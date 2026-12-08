@@ -53,7 +53,7 @@ async function verify(silent = false) {
     const res = await fetch('/api/access/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'available-browser', reason: silent === true ? 'auto-silent' : 'manual' }) })
     status.value = await jsonResponse(res)
     if (status.value.valid) finish(status.value)
-    else if (status.value.mode === 'agent-browser') error.value = 'Leave the How I tab open. Log in if needed, then ask Claude/Codex to check again. This screen will unlock automatically after confirmation.'
+    else if (status.value.mode === 'agent-browser') error.value = 'Leave the Skool tab open. Log in if needed, then ask Claude/Codex to check again. This screen will unlock automatically after confirmation.'
     else if (!status.value.verifying && !silentRun) error.value = status.value.details
   } catch (e) { error.value = e.message }
   finally { checking.value = false }
@@ -64,14 +64,13 @@ const verifying = computed(() => confirmed.value || checking.value || !!status.v
 const phaseText = computed(() => status.value?.phase === 'waiting-login'
   ? 'Log in to Skool in the window that opened…'
   : status.value?.phase === 'checking' ? 'Checking your membership…' : 'Opening the browser…')
-const buttonText = computed(() => confirmed.value ? '✓ Membership confirmed' : verifying.value ? phaseText.value : (opened.value ? 'Check again' : (status.value?.mode === 'agent-browser' ? 'Open How I' : 'Verify membership')))
-// The community's name and page come from the server, so a rename is one change there.
-const community = computed(() => status.value?.community || 'How I')
-const plan = computed(() => `${community.value} Premium`)
+const buttonText = computed(() => confirmed.value ? '✓ Membership confirmed' : verifying.value ? phaseText.value : (opened.value ? 'Check again' : (status.value?.mode === 'agent-browser' ? 'Open Skool' : 'Verify membership')))
+// The plan is Maybee Premium; the subscription and its page are on Skool, which the server names.
+const plan = 'Maybee Premium'
 const groupUrl = computed(() => (status.value?.verificationTarget || 'https://www.skool.com/how-i-9301').replace(/\/$/, ''))
 const joinUrl = computed(() => groupUrl.value + '/about')
 const plansUrl = computed(() => groupUrl.value + '/plans')
-// Not in the community, or in it on the free plan: either way the way in is How I Premium.
+// Not in the community, or in it on the free plan: either way the way in is Premium.
 const notMember = computed(() => !verifying.value && ['not-member', 'not-premium'].includes(status.value?.result))
 const freePlan = computed(() => status.value?.result === 'not-premium')
 // With no button for non-members, coming back from Skool (after joining or upgrading) runs the silent check again.
@@ -90,7 +89,7 @@ async function onAccessEvent(event) {
 // The app starts locked. The member explicitly starts the local browser check
 // with the button; after a failed attempt the same button is the retry path.
 onMounted(() => {
-  if (props.preview) { status.value = { community: 'How I', mode: 'local', result: ['not-member', 'not-premium'].includes(props.preview) ? props.preview : null }; return }
+  if (props.preview) { status.value = { mode: 'local', result: ['not-member', 'not-premium'].includes(props.preview) ? props.preview : null }; return }
   // The check starts by itself, but only the silent kind: no window ever opens without a click. If it cannot
   // confirm (not logged in, unreadable page) the button is what is left, and the click may open the Skool window.
   // Not after a failure either: a browser that failed to start is retried only by the button.
@@ -114,7 +113,7 @@ onUnmounted(() => { accessEvents?.close(); window.removeEventListener('focus', o
       <h1 v-if="confirmed">Welcome back.</h1>
       <h1 v-else-if="notMember">Maybee comes with {{ plan }}.</h1>
       <h1 v-else>Your ideas, from a first thought to finished work.</h1>
-      <p v-if="freePlan" class="gate-lead">You’re in {{ community }} on the free plan. Maybee comes with Premium.</p>
+      <p v-if="freePlan" class="gate-lead">You’re on the free plan. Maybee comes with Premium.</p>
       <p v-else-if="notMember" class="gate-lead">This Skool account isn’t on {{ plan }} yet.</p>
       <p v-else class="gate-lead">Maybee is available with your {{ plan }} membership on Skool. Sign in once and it opens.</p>
 
@@ -132,8 +131,8 @@ onUnmounted(() => { accessEvents?.close(); window.removeEventListener('focus', o
       <p v-if="notMember" class="gate-instant">⚡ Access is unlocked instantly.<br />Come back to this tab and Maybee opens.</p>
       <a v-if="!notMember && !verifying" class="gate-join" :href="joinUrl" target="_blank" rel="noopener noreferrer">Not on Premium yet? See {{ plan }} →</a>
 
-      <p v-if="status?.mode === 'agent-browser'" class="gate-fine">Maybee opens {{ community }} in the browser your assistant uses. Log in there if Skool asks, then tell your assistant to check again; this screen unlocks by itself.</p>
-      <p v-else-if="notMember" class="gate-fine">Maybee only reads your {{ community }} membership and plan on Skool. Your password and e-mail are not stored.</p>
+      <p v-if="status?.mode === 'agent-browser'" class="gate-fine">Maybee opens Skool in the browser your assistant uses. Log in there if Skool asks, then tell your assistant to check again; this screen unlocks by itself.</p>
+      <p v-else-if="notMember" class="gate-fine">Maybee only reads your membership and plan on Skool. Your password and e-mail are not stored.</p>
       <p v-else class="gate-fine">Maybee checks in the background first. If it can’t confirm, the button opens a small Skool window to log in (only the first time). It only reads whether you’re a member: your password and e-mail are not stored.</p>
     </section>
   </div>
