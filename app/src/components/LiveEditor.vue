@@ -5,6 +5,7 @@
 // The note opens for reading: a click on a link follows it, and a double click turns editing on (Esc or leaving
 // the note turns it off). Only the border changes between the two. Ctrl/Cmd+click follows a link while editing.
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { canReveal, revealLabel, revealInFolder } from '../reveal.js'
 import { EditorState, Compartment, Facet, StateField } from '@codemirror/state'
 import { EditorView, keymap, Decoration, ViewPlugin, MatchDecorator, WidgetType, drawSelection } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -267,19 +268,43 @@ const tables = StateField.define({
 const IMG_LINE = /^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$/
 const WIKI_LINE = /^\s*!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]\s*$/
 const FRAME_SANDBOX = 'allow-scripts allow-popups' // no allow-same-origin: an embedded page cannot call the app's API
+// A page opens in a new tab inside a sandboxed frame, as on the card: on its own it would run with the app's origin.
+// Pictures, videos and PDFs open as they are.
+function openLarger(src, page, title) {
+  if (!page) { window.open(src, '_blank', 'noopener'); return }
+  const w = window.open('', '_blank')
+  if (!w) return
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  w.document.write(`<!DOCTYPE html><title>${esc(title)}</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style><iframe sandbox="${FRAME_SANDBOX}" src="${esc(src)}"></iframe>`)
+  w.document.close()
+}
 class EmbedWidget extends WidgetType {
   constructor(target, alt, from) { super(); this.target = target; this.alt = alt; this.from = from }
   eq(o) { return o.target === this.target && o.alt === this.alt && o.from === this.from }
   toDOM() {
     const wrap = document.createElement('div')
     wrap.className = 'cm-embed-block'
-    const draw = (src, name) => {
+    const draw = (src, name, path) => {
       let el
+      const page = /\.html?$/i.test(name)
       if (/\.(mp4|webm|mov)$/i.test(name)) { el = document.createElement('video'); el.controls = true; el.preload = 'metadata' }
       else if (/\.(html?|pdf)$/i.test(name)) { el = document.createElement('iframe'); el.className = 'embed'; el.loading = 'lazy'; el.setAttribute('sandbox', FRAME_SANDBOX); el.title = this.alt || this.target }
       else { el = document.createElement('img'); el.alt = this.alt || this.target }
       el.src = src
-      wrap.replaceChildren(el)
+      // to see it bigger: open it in a tab of its own, or show it in the folder (the hosted page only while an agent listens)
+      const bar = document.createElement('div')
+      bar.className = 'cm-embed-bar'
+      const button = (label, act) => {
+        const b = document.createElement('button')
+        b.type = 'button'; b.textContent = label
+        b.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation() })
+        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); act() })
+        bar.appendChild(b)
+      }
+      // el.src, read at the click: the hosted page swaps /raw addresses for the file itself
+      button('Open larger ↗', () => openLarger(el.getAttribute('src') || src, page, this.alt || name.split('/').pop()))
+      if (path && canReveal.value) button(revealLabel, () => revealInFolder(path))
+      wrap.replaceChildren(el, bar)
     }
     const missing = () => { wrap.textContent = '[not found: ' + this.target + ']'; wrap.classList.add('missing') }
     if (/^https?:\/\//i.test(this.target)) draw(this.target, this.target.split(/[?#]/)[0])
@@ -287,7 +312,7 @@ class EmbedWidget extends WidgetType {
       let name = this.target
       try { name = decodeURIComponent(name) } catch {}
       fetch('/api/resolve?name=' + encodeURIComponent(name) + '&from=' + encodeURIComponent(this.from || ''))
-        .then(r => r.json()).then(r => r && r.path ? draw('/raw?path=' + encodeURIComponent(r.path), r.path) : missing()).catch(missing)
+        .then(r => r.json()).then(r => r && r.path ? draw('/raw?path=' + encodeURIComponent(r.path), r.path, r.path) : missing()).catch(missing)
     }
     return wrap
   }
