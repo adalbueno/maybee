@@ -133,6 +133,15 @@ export async function install(root, { claudeHook = true, mount } = {}) {
   written.push('workspaces/default/')
   fs.mkdirSync(path.join(root, '.maybee'), { recursive: true })
   fs.writeFileSync(path.join(root, '.maybee', 'active-workspace.json'), JSON.stringify({ name: 'default' }, null, 2))
+  written.push(...installAgent(root, { claudeHook }))
+  return { written, agentVersion: AGENT_VERSION }
+}
+
+// The agent's part alone: its scripts, AGENTS.md / CLAUDE.md and the Claude Code hook, each only when missing. For a folder
+// that already has workspaces/ but was never set up from here (workspaces copied or moved from another folder or another
+// computer): without it no session there would start the listener. It leaves the workspaces and the open one alone.
+export function installAgent(root, { claudeHook = true } = {}) {
+  const written = []
   updateAgent(root)
   written.push('.maybee/agent/')
   for (const [name, text] of [['AGENTS.md', AGENTS_MD], ['CLAUDE.md', CLAUDE_MD]]) {
@@ -148,7 +157,7 @@ export async function install(root, { claudeHook = true, mount } = {}) {
       written.push('.claude/settings.json')
     }
   }
-  return { written, agentVersion: AGENT_VERSION }
+  return written
 }
 
 export { AGENT_VERSION }

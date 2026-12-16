@@ -431,10 +431,18 @@ export async function boot() {
     times.installWrites = Math.round(performance.now() - tStep)
     kind = 'project'
   } else if (kind === 'project') {
-    // a folder installed from here keeps its agent scripts as new as the page
+    // a folder installed from here keeps its agent scripts as new as the page; one that has workspaces/ but not the agent's
+    // whole part (workspaces copied from elsewhere, or a folder the maybee skill set up, which writes only the scripts) gets
+    // what is missing now: the scripts, AGENTS.md / CLAUDE.md and the Claude Code hook, each only when missing
     tStep = performance.now()
     await vfs.mount(vfs.ROOT + '/.maybee/agent', false, { cache: true })
-    if (vfs.existsSync(vfs.ROOT + '/.maybee/agent')) setup.updateAgent(vfs.ROOT)
+    if (vfs.existsSync(vfs.ROOT + '/.maybee/agent/version.json') && vfs.existsSync(vfs.ROOT + '/AGENTS.md')) setup.updateAgent(vfs.ROOT)
+    else {
+      for (const dir of ['.claude', '.maybee']) await vfs.mount(vfs.ROOT + '/' + dir, false)
+      const written = setup.installAgent(vfs.ROOT)
+      if (written.length > 1) installed = { written, agentVersion: setup.AGENT_VERSION }
+      await vfs.settled()
+    }
     times.agent = Math.round(performance.now() - tStep)
   }
   const api = await import('./api.js')

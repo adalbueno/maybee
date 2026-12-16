@@ -11,6 +11,7 @@ const shim = f => fileURLToPath(new URL(`./remote/shims/${f}`, import.meta.url))
 const AGENT_SCRIPTS = ['listen', 'reply', 'status', 'output', 'deliverable', 'membership']
 function agentBundle() {
   const id = 'virtual:maybee-agent', resolved = '\0' + id
+  let built = null
   return {
     name: 'maybee-agent',
     resolveId: x => (x === id ? resolved : null),
@@ -30,7 +31,23 @@ function agentBundle() {
       }
       const { createHash } = await import('node:crypto')
       const version = createHash('sha1').update(JSON.stringify(files)).digest('hex').slice(0, 12)
+      // the default workspace a new folder starts with, as the page seeds it (release/workspaces/default): text as text, pictures in base64
+      const fs = await import('node:fs'), path = await import('node:path')
+      const base = path.join(root, '../release/workspaces/default'), workspace = {}
+      const walk = dir => { for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, d.name)
+        if (d.isDirectory()) { walk(full); continue }
+        const rel = path.relative(base, full).split(path.sep).join('/')
+        workspace[rel] = /\.(webp|png|jpe?g|gif)$/i.test(d.name) ? { base64: fs.readFileSync(full).toString('base64') } : { text: fs.readFileSync(full, 'utf8') }
+      } }
+      walk(base)
+      built = { version, files, workspace }
       return `export const version = ${JSON.stringify(version)}\nexport const files = ${JSON.stringify(files)}`
+    },
+    // The same scripts, and the default workspace, as a file of the site (/agent.json): the maybee skill fetches it to set up
+    // any folder for the listener (/maybee listen), creating workspaces/default and .maybee/agent/ when they are missing.
+    generateBundle() {
+      if (built) this.emitFile({ type: 'asset', fileName: 'agent.json', source: JSON.stringify(built) })
     },
   }
 }

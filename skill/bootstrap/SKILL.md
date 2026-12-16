@@ -7,22 +7,23 @@ description: "Connect this session to Maybee and keep it connected, then work in
 
 Maybee is a web app, **https://my.heymaybee.com**, open in the owner's browser (Chrome, Edge or another built on Chrome) on a folder of their computer. The page reads and writes that folder's files; you, the agent, work in the same files. The app reaches you through files in the folder: it writes requests there, and a small script you run, the **listener**, hands them to you. Nothing runs on this computer but that listener: there is no server to start and nothing to install.
 
-## 1. Find the Maybee folder
+## 1. Find the Maybee folder and get it ready
 
-Start from the folder this session is open in and go up until a folder has `.maybee/agent/` in it: that is the Maybee folder (it also has `workspaces/` and `AGENTS.md`).
+Setting up the folder is your job: any folder can be a Maybee folder. Pick it this way:
+- going up from the folder this session is open in, the first one with `workspaces/` in it;
+- if there is none, the folder named in `MAYBEE_HOME` or in `~/.config/maybee/home` (one line, its path);
+- if there is none either, the folder this session is open in. When that is the home folder itself or a system folder, ask the owner which folder to use first.
 
-If there is none, Maybee is not in this folder. Say so, with the full path of the current folder, and offer the two ways on:
-- start Maybee here: open https://my.heymaybee.com in Chrome, Edge or another browser built on Chrome and choose this folder, `<full path>` (an empty folder is fine; the page sets Maybee up in it), then call `/maybee` again;
-- or open this session in the folder already chosen in Maybee.
-
-Do not create `.maybee/` or install anything yourself.
+Then, always before listening, run `node <this skill's folder>/scripts/setup-folder.mjs "<Maybee folder>"` (outside the sandbox if you have one; it needs the network when something is missing). It creates only what is missing and never changes a file that is there: `workspaces/default` (the same starting workspace the page installs) when the folder has no workspace, `.maybee/` with the open workspace, and the listener's scripts in `.maybee/agent/`. It prints `READY <folder>` and what it created.
+- If it also prints `HAD FILES`, the folder already had other things in it: tell the owner, in a sentence, that the folder already had their files and Maybee was set up next to them (`workspaces/`, `.maybee/`), without changing any of them.
+- If it prints `FAILED`, say what it printed and offer the other way: open https://my.heymaybee.com in Chrome, Edge or another browser built on Chrome and choose the folder; the page sets it up too.
 
 ## 2. Make sure a listener is running (the main job)
 
 Look at the heartbeat of the open workspace: read `.maybee/active-workspace.json` for its name, then `workspaces/<name>/.maybee/listening`. It holds `{ "at": <ms>, "agent", "session" }` and the listener rewrites it every 2 seconds.
 - **`at` is less than 20 seconds old and `session` is this session's id** (`CLAUDE_CODE_SESSION_ID`, or Codex's `CODEX_THREAD_ID`): you are already connected. Say so and stop.
 - **Fresh, but another session:** do not start a second listener: two would take the same requests and do the work twice. Tell the owner another session is connected to this folder, and offer to take over only if they close it.
-- **Missing or older than 20 seconds:** start it, from the Maybee folder.
+- **Missing or older than 20 seconds:** start it, from the Maybee folder (or with the full path of its `.maybee/agent/listen.js` from anywhere: the listener finds its folder from where it lives).
   - **Claude Code:** `node .maybee/agent/listen.js --watch 29` with the Monitor tool (timeout 1800000 ms). It prints one MAYBEE REQUEST line per request. It ends itself after 29 minutes with a MAYBEE LISTENER ENDED line: start the same command again right away, and again whenever Monitor says it expired.
   - **Without a Monitor tool:** `node .maybee/agent/listen.js 55` in the shell's own background mode; it exits when a request arrives, so start it again after each one.
   - **Codex:** `node .maybee/agent/listen.js --agent codex --resume`, outside the sandbox (ask once). Each request then resumes this session.
@@ -39,7 +40,7 @@ Once the listener runs, tell the owner, with the link: "Open https://my.heymaybe
 - **Each request says what to do.** Follow the instructions that come with it, mark it as running with the command it gives, and answer with its reply command; the app shows your answer in the card's chat.
 - **The rules:** anything that goes outside the project (publishing, sending messages, buying) waits for the owner's explicit OK in the chat. Moving a card to Next or Now is the owner's call; to Done after finishing what was asked is fine. Every change gets a line in the workspace's `logs/CHANGELOG.md`: `- YYYY-MM-DD HH:MM: what changed (path)`.
 - **A task that needs a browser:** use a browser extension the owner has, such as Claude in Chrome. Do not install browser automation on your own.
-- **Do not edit anything under `.maybee/`.** The app writes and updates it.
+- **Do not edit anything under `.maybee/`.** The app writes and updates it. The only thing that may create files there is `setup-folder.mjs` (step 1), and only the ones that are missing.
 
 ## 5. Cards, when the owner asks you directly
 

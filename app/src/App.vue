@@ -42,6 +42,11 @@ const workspaceMenuOpen = ref(false)
 // The hosted app only: the folder and the game belong to the page around the board (remote/boot.js). The event is
 // handled at once, inside the click, which Chrome requires to open its folder picker.
 const hosted = import.meta.env.MODE === 'remote'
+// The folder the page has open, and whether this is the development page: shown in the header, so the owner always
+// knows which Maybee they are in (dev or my.heymaybee.com) and on which folder.
+const folderName = hosted && window.__maybeeHosted ? window.__maybeeHosted.name : ''
+const devPage = import.meta.env.DEV
+if (devPage) document.title = `DEV · ${folderName || 'Maybee'}`
 function askPage(name) { workspaceMenuOpen.value = false; window.dispatchEvent(new Event(name)) }
 // D254: routes. /workspace · /inbox · /brain (D260, D261: renamed from /desktop, /feed, /library; /activity became /inbox, /vault became /brain; About (/overview, /numbers) is gone, its parts live in the Brain; the old names still work), plus ?note=<path>&tab=<settings|changes> for a note.
 // ?place=desktop (the SessionStart hook, D241) still works; with no route, the remembered place.
@@ -439,7 +444,7 @@ onBeforeUnmount(() => { es && es.close(); clearInterval(heartbeatTimer); window.
             <span class="workspace-dot"></span><span class="workspace-label">{{ (workspaces.find(w => w.name === activeWorkspace) || {}).label || activeWorkspace }}</span><span class="workspace-chevron">⌄</span>
           </button>
           <div v-if="workspaceMenuOpen" class="workspace-menu" role="listbox">
-            <div class="workspace-menu-label">Workspaces</div>
+            <div class="workspace-menu-label">{{ folderName ? `Workspaces in ${folderName}` : 'Workspaces' }}</div>
             <button v-for="w in workspaces" :key="w.name" class="workspace-option" :class="{ selected: w.name === activeWorkspace }" role="option" :aria-selected="w.name === activeWorkspace" @click="chooseWorkspace(w.name)">
               <span class="workspace-option-icon"><img v-if="w.name === 'default'" :src="logo" alt="" /><template v-else>↗</template></span>
               <span><b>{{ w.label }}</b><small>{{ w.name === 'default' ? 'Default workspace' : 'Playbook workspace' }}</small></span>
